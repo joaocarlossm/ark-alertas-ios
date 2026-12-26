@@ -1,0 +1,33 @@
+ARKCore/Sources/ARKCore/Datas.swift
+  s_57e86fbe987e75::t_fd5786b2d83261 1-55
+ARKCore/Sources/ARKCore/Formato.swift
+  s_57e86fbe987e75::t_fbfbc2ce490747 1-53
+ARKCore/Sources/ARKCore/InfoAlerta.swift
+  s_57e86fbe987e75::t_29406b8a28998a 1-21
+ARKCore/Sources/ARKCore/Modelos.swift
+  s_57e86fbe987e75::t_c8b44d784e47a2 1-158
+ARKCore/Tests/ARKCoreTests/DatasTests.swift
+  s_57e86fbe987e75::t_556ec03a8e3151 1-30
+ARKCore/Tests/ARKCoreTests/Fixtures.swift
+  s_57e86fbe987e75::t_d08379da87f3b8 1-44
+ARKCore/Tests/ARKCoreTests/FormatoTests.swift
+  s_57e86fbe987e75::t_e98b3a28030c8c 1-55
+ARKCore/Tests/ARKCoreTests/ModelosTests.swift
+  s_57e86fbe987e75::t_5de53f99b0fa1a 1-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1cdb4280721f9cf2e1823de108a411d339522d19",
+  "prompts": {},
+  "sessions": {
+    "s_57e86fbe987e75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "540f9689-ff4d-48ce-9fa4-b2d5a150620b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
