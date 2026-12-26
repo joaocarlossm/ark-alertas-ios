@@ -34,22 +34,40 @@ struct Marcar: View {
             } else if carregou {
                 Text("Entrada não encontrada").foregroundStyle(Tema.secundario)
             } else {
-                ProgressView()
+                VStack(spacing: 10) {
+                    ProgressView()
+                    Text("Carregando…").font(.system(size: 13)).foregroundStyle(Tema.secundario)
+                }
             }
         }
         .onChange(of: ambiente.config) { _, nova in
             if stakeTexto.isEmpty, let s = nova?.stakePadrao { stakeTexto = Formato.odd(s) }
         }
-        .task {
-            let todas = await ambiente.repositorio?.entradas() ?? []
-            let achada = todas.first(where: { $0.id == entradaId })
-            entrada = achada
-            carregou = true
-            if let s = achada?.situacao { situacao = s }
-            if let o = achada?.odd { oddTexto = Formato.odd(o) }
-            let stake = achada?.stake ?? ambiente.config?.stakePadrao
-            if let stake { stakeTexto = Formato.odd(stake) }
+        .onChange(of: ambiente.entradasHoje) { _, _ in
+            if entrada == nil { Task { _ = await procurar() } }
         }
+        .onChange(of: situacao) { _, _ in naFila = false }
+        .onChange(of: oddTexto) { _, _ in naFila = false }
+        .onChange(of: stakeTexto) { _, _ in naFila = false }
+        .task {
+            if await procurar() { carregou = true; return }
+            await ambiente.atualizarTudo()
+            _ = await procurar()
+            carregou = true
+        }
+    }
+
+    /// Procura a entrada no cache local; ao achar, preenche os campos (uma vez).
+    private func procurar() async -> Bool {
+        guard entrada == nil else { return true }
+        let todas = await ambiente.repositorio?.entradas() ?? []
+        guard let achada = todas.first(where: { $0.id == entradaId }) else { return false }
+        entrada = achada
+        if let s = achada.situacao { situacao = s }
+        if let o = achada.odd { oddTexto = Formato.odd(o) }
+        if let stake = achada.stake ?? ambiente.config?.stakePadrao { stakeTexto = Formato.odd(stake) }
+        naFila = false
+        return true
     }
 
     private func conteudo(_ e: Entrada) -> some View {

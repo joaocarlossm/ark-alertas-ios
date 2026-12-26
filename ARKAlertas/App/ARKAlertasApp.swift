@@ -29,7 +29,7 @@ struct RaizView: View {
                 principal
             }
         }
-        .task(id: ambiente.token) { await ambiente.atualizarTudo() }
+        .task(id: ambiente.token) { await ambiente.atualizarTudo(dias: 30) }
         .onChange(of: fase) { _, nova in
             if nova == .active { Task { await ambiente.atualizarTudo() } }
         }

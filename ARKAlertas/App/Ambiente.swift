@@ -21,7 +21,6 @@ final class Ambiente {
     var aviso: String?
 
     @ObservationIgnored private var pendentes: [String: String] = [:]
-    @ObservationIgnored private var atualizando = false
 
     init() {
         if let salvo = Chaveiro.ler() { configurar(token: salvo) }
@@ -81,10 +80,30 @@ final class Ambiente {
         }
     }
 
-    func atualizarTudo() async {
-        guard let api, let repositorio, !precisaToken, !atualizando else { return }
-        atualizando = true
-        defer { atualizando = false }
+    @ObservationIgnored private var emAndamento: Task<Void, Never>?
+    @ObservationIgnored private var tarefaAviso: Task<Void, Never>?
+
+    /// Mostra um aviso e o apaga sozinho depois de ~4 s.
+    func mostrarAviso(_ texto: String) {
+        aviso = texto
+        tarefaAviso?.cancel()
+        tarefaAviso = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled { aviso = nil }
+        }
+    }
+
+    /// `dias`: janela de consulta (hoje − dias até hoje). Se já há uma atualização em curso, espera por ela.
+    func atualizarTudo(dias: Int = 1) async {
+        if let t = emAndamento { await t.value; return }
+        let t = Task { @MainActor in await self.executarAtualizacao(dias: dias) }
+        emAndamento = t
+        await t.value
+        emAndamento = nil
+    }
+
+    private func executarAtualizacao(dias: Int) async {
+        guard let api, let repositorio, !precisaToken else { return }
 
         await enviarPendentes()
         _ = await repositorio.enviarFila()
@@ -92,7 +111,7 @@ final class Ambiente {
 
         let hoje = Datas.diaBrasilia(Date())
         var falhou = false
-        do { try await repositorio.atualizar(desde: Datas.somarDias(hoje, -30), ate: hoje) }
+        do { try await repositorio.atualizar(desde: Datas.somarDias(hoje, -dias), ate: hoje) }
         catch { if tratar(error) { return }; falhou = true }
         do { saude = try await api.saude() }
         catch { if tratar(error) { return }; falhou = true }

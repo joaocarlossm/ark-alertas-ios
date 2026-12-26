@@ -87,7 +87,11 @@ struct CardEntrada: View {
         enviando = true
         Task {
             let r = await ambiente.marcar(id: entrada.id, situacao: situacao, odd: nil, stake: nil)
-            if case .recusada(let msg) = r { ambiente.aviso = msg }
+            switch r {
+            case .recusada(let msg): ambiente.mostrarAviso(msg)
+            case .naFila: ambiente.mostrarAviso("Sem conexão — será enviado depois")
+            case .enviada: break
+            }
             enviando = false
         }
     }
