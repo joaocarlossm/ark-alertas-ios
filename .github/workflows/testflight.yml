@@ -3,9 +3,12 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+permissions:
+  contents: read
 jobs:
   testflight:
     runs-on: xcode-27
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Xcode

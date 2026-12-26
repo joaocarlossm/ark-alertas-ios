@@ -9,9 +9,12 @@ on:
       - "Compartilhado/**"
       - "project.yml"
       - ".github/workflows/build.yml"
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: xcode-27
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
