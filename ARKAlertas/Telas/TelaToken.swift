@@ -26,7 +26,6 @@ struct TelaToken: View {
                     .multilineTextAlignment(.center)
 
                 SecureField("Token", text: $texto)
-                    .textContentType(.password)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .padding(16)

@@ -8,10 +8,18 @@ public protocol Transporte: Sendable {
 }
 
 public struct URLSessionTransporte: Transporte {
-    public init() {}
+    private let sessao: URLSession
+
+    /// Sessão efêmera (sem cache nem cookies) com prazo curto: em segundo plano o iOS dá ~30 s.
+    public init(timeoutRequisicao: TimeInterval = 15, timeoutTotal: TimeInterval = 20) {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = timeoutRequisicao
+        c.timeoutIntervalForResource = timeoutTotal
+        sessao = URLSession(configuration: c)
+    }
 
     public func enviar(_ req: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        let (data, resp) = try await sessao.data(for: req)
         guard let http = resp as? HTTPURLResponse else { throw ErroAPI.rede("resposta não HTTP") }
         return (data, http)
     }

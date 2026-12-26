@@ -66,10 +66,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         }
     }
 
+    private func avisarNaoRegistrada(entradaId: String) async {
+        let c = UNMutableNotificationContent()
+        c.title = "Marcação não registrada"
+        c.body = "Abra o ARK Alertas para marcar esta entrada."
+        c.sound = .default
+        c.userInfo = ["entrada_id": entradaId]
+        let req = UNNotificationRequest(identifier: "nao-registrada-\(entradaId)", content: c, trigger: nil)
+        try? await UNUserNotificationCenter.current().add(req)
+    }
+
     private func tratar(acao: String, entradaId: String?, rota: RotaNotificacao) async {
         let ambiente = Ambiente.compartilhado
         if let a = AcaoNotificacao(rawValue: acao), a != .peguei {
-            guard let id = entradaId, let repositorio = ambiente.repositorio else { return }
+            guard let id = entradaId else { return }
+            guard let repositorio = ambiente.repositorio else {
+                await avisarNaoRegistrada(entradaId: id)
+                return
+            }
             let r = await repositorio.marcar(id: id, situacao: a.situacao, odd: nil, stake: nil)
             switch r {
             case .enviada, .naFila: await AtividadesAoVivo.encerrar(entradaId: id)
