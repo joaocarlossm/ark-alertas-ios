@@ -1,0 +1,33 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ARKAlertas/**"
+      - "ARKWidgets/**"
+      - "Compartilhado/**"
+      - "project.yml"
+      - ".github/workflows/build.yml"
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Som (wav -> caf)
+        run: afconvert -f caff -d LEI16 ARKAlertas/Recursos/ark.wav ARKAlertas/Recursos/ark.caf
+      - name: Gerar projeto
+        run: xcodegen generate
+      - name: Build (simulador)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ARKAlertas.xcodeproj \
+            -scheme ARKAlertas \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/build.log"
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/build.log"

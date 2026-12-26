@@ -4,3 +4,6 @@ build/
 *.p8
 DerivedData/
 .DS_Store
+
+# Som convertido no CI (afconvert) a partir de ark.wav
+ARKAlertas/Recursos/ark.caf
