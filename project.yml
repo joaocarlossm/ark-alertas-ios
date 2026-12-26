@@ -30,6 +30,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.arkalertas
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: ARKAlertas/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: ARKAlertas/ARKAlertas.entitlements
@@ -49,6 +50,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.arkalertas.widgets
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: ARKWidgets/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: ARKWidgets/ARKWidgets.entitlements
