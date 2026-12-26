@@ -1,0 +1,21 @@
+.github/workflows/build.yml
+  s_57e86fbe987e75::t_aa53b5caeb83f5 14
+.github/workflows/testflight.yml
+  s_57e86fbe987e75::t_e65bfbfb9c000f 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4f95ac143a768a2407ae27adf28fd61bd3607073",
+  "prompts": {},
+  "sessions": {
+    "s_57e86fbe987e75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "540f9689-ff4d-48ce-9fa4-b2d5a150620b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
