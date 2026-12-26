@@ -1,0 +1,29 @@
+.github/workflows/core.yml
+  s_57e86fbe987e75::t_03fc3165ab76fb 1-13
+.gitignore
+  s_57e86fbe987e75::t_5e165366a96a71 1-6
+ARKCore/Package.swift
+  s_57e86fbe987e75::t_ebc6f5e7c53e74 1-14
+ARKCore/Sources/ARKCore/Versao.swift
+  s_57e86fbe987e75::t_8ddd9241dbe3f8 1-3
+ARKCore/Tests/ARKCoreTests/VersaoTests.swift
+  s_57e86fbe987e75::t_e2005a3ac07d4c 1-8
+README.md
+  s_57e86fbe987e75::t_de4bf1ca0d96c1 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "02791a21aed4bb09826b25ba6cea95cd9d131dde",
+  "prompts": {},
+  "sessions": {
+    "s_57e86fbe987e75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "540f9689-ff4d-48ce-9fa4-b2d5a150620b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
