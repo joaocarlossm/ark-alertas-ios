@@ -1,0 +1,25 @@
+ARKCore/Tests/ARKCoreTests/DatasTests.swift
+  s_57e86fbe987e75::t_198c3b635aaefd 10,29-36
+ARKCore/Tests/ARKCoreTests/ModelosTests.swift
+  s_57e86fbe987e75::t_8e26f5b5ddf431 5,98-109
+ARKCore/Sources/ARKCore/Datas.swift
+  s_57e86fbe987e75::t_5be1fa88ced557 27-32,35-46
+ARKCore/Sources/ARKCore/Modelos.swift
+  s_57e86fbe987e75::t_dbcafc3ff27447 47-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8a1f8abf4c898d1c60bd923f118e4095b27300e4",
+  "prompts": {},
+  "sessions": {
+    "s_57e86fbe987e75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "540f9689-ff4d-48ce-9fa4-b2d5a150620b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
