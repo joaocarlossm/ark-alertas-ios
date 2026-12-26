@@ -1,0 +1,53 @@
+.gitattributes
+  s_57e86fbe987e75::t_677e6414d2001b 1-4
+.github/workflows/build.yml
+  s_57e86fbe987e75::t_a618b830f87729 1-33
+.github/workflows/testflight.yml
+  s_57e86fbe987e75::t_a310198bfff369 1-52
+.gitignore
+  s_57e86fbe987e75::t_35f9278fc9ede7 7-9
+ARKAlertas/ARKAlertas.entitlements
+  s_57e86fbe987e75::t_738473118be4ad 1-14
+ARKAlertas/ARKAlertasApp.swift
+  s_57e86fbe987e75::t_b7c22ef48477ce 1-23
+ARKAlertas/Assets.xcassets/AccentColor.colorset/Contents.json
+  s_57e86fbe987e75::t_04cf479212db73 1-20
+ARKAlertas/Assets.xcassets/AppIcon.appiconset/Contents.json
+  s_57e86fbe987e75::t_c05e48f327a8da 1-14
+ARKAlertas/Assets.xcassets/Contents.json
+  s_57e86fbe987e75::t_633a43bf5c3203 1-6
+ARKAlertas/Info.plist
+  s_57e86fbe987e75::t_a385a811fa3ae3 1-51
+ARKWidgets/ARKWidgets.entitlements
+  s_57e86fbe987e75::t_a1cc966c6501ad 1-10
+ARKWidgets/Info.plist
+  s_57e86fbe987e75::t_8a5c1e94cb088d 1-29
+ARKWidgets/WidgetsBundle.swift
+  s_57e86fbe987e75::t_77a4f633367b97 1-42
+Compartilhado/Placeholder.swift
+  s_57e86fbe987e75::t_268a91719a13ad 1
+ci/ExportOptions.plist
+  s_57e86fbe987e75::t_e71c2c5d9333f5 1-16
+project.yml
+  s_57e86fbe987e75::t_0126f4bd791be3 1-55
+tools/gerar_icone.py
+  s_57e86fbe987e75::t_619f5e56a696b6 1-49
+tools/gerar_som.py
+  s_57e86fbe987e75::t_a2a978e685d4d1 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "269f03b5dfb65fbfa4e1ccef5a3ddf574cc615bf",
+  "prompts": {},
+  "sessions": {
+    "s_57e86fbe987e75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "540f9689-ff4d-48ce-9fa4-b2d5a150620b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
