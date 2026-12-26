@@ -85,7 +85,10 @@ struct Historico: View {
                 do {
                     try await repositorio.atualizar(desde: dia, ate: dia)
                     itens = await repositorio.entradas(doDia: dia)
-                } catch { ambiente.tratar(error) }
+                } catch {
+                    if error is CancellationError || Task.isCancelled { return }
+                    ambiente.tratar(error)
+                }
             }
             // O cache descarta dias muito antigos: nesse caso lê direto do servidor.
             if itens.isEmpty, let api = ambiente.api, dia < Datas.somarDias(hoje, -55) {
@@ -103,7 +106,13 @@ struct Historico: View {
     private func aoCorrigir(dia: String) async {
         guard let repositorio = ambiente.repositorio else { return }
         do { try await repositorio.atualizar(desde: dia, ate: dia) }
-        catch { ambiente.tratar(error) }
+        catch {
+            if error is CancellationError || Task.isCancelled { return }
+            if !ambiente.tratar(error) {
+                ambiente.erro = nil
+                ambiente.mostrarAviso("Salvo; não deu para atualizar a lista")
+            }
+        }
         await carregar(forcar: false)
         await ambiente.recarregarEntradas()
     }
@@ -202,7 +211,12 @@ private struct ItemHistorico: View {
                 await aoCorrigir(dia)
             } catch ErroAPI.invalido(let msg) {
                 erro = msg
+            } catch ErroAPI.naoEncontrado {
+                erro = "Entrada não encontrada"
+            } catch ErroAPI.servidor {
+                erro = "Erro no servidor, tente de novo"
             } catch {
+                if error is CancellationError || Task.isCancelled { return }
                 if !ambiente.tratar(error) { erro = "Sem conexão com o servidor" }
             }
         }

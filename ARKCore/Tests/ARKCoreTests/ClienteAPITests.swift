@@ -45,6 +45,15 @@ final class ClienteAPITests: XCTestCase {
         try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(r.httpBody)) as? [String: Any])
     }
 
+    func test_cancelamento_nao_vira_erro_de_rede() async {
+        for erro in [CancellationError() as Error, URLError(.cancelled)] {
+            let f = TransporteFalso(erro: erro)
+            do { _ = try await cliente(f).saude(); XCTFail() }
+            catch is CancellationError {}
+            catch { XCTFail("esperava CancellationError, veio \(error)") }
+        }
+    }
+
     func test_cabecalho_token() async throws {
         let t = TransporteFalso(json: #"{"ok":true,"ultimo_alerta_em":null,"listener_batida":null,"listener_vivo":true,"ark_sessao_valida":false}"#)
         _ = try await cliente(t).saude()

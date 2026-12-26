@@ -177,6 +177,8 @@ public struct ClienteAPI: APIARK {
         let resp: HTTPURLResponse
         do { (data, resp) = try await transporte.enviar(req) }
         catch let e as ErroAPI { throw e }
+        catch is CancellationError { throw CancellationError() }
+        catch let e as URLError where e.code == .cancelled { throw CancellationError() }
         catch { throw ErroAPI.rede(error.localizedDescription) }
 
         switch resp.statusCode {

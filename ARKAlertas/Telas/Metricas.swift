@@ -35,7 +35,7 @@ struct TelaMetricas: View {
                         }
                     }
                 } else if carregando {
-                    Text("Carregando…").font(.system(size: 14)).foregroundStyle(Tema.secundario).padding(.top, 40)
+                    ProgressView().tint(Tema.secundario).padding(.top, 40)
                 }
             }
             .padding(.horizontal, 20)
@@ -44,7 +44,11 @@ struct TelaMetricas: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await carregar() }
-        .task(id: "\(periodo.rawValue)|\(dia)") { await carregar() }
+        .task(id: "\(periodo.rawValue)|\(dia)") {
+            dados = nil
+            falha = nil
+            await carregar()
+        }
     }
 
     // MARK: cabeçalho
@@ -191,11 +195,12 @@ struct TelaMetricas: View {
     private func carregar() async {
         guard let api = ambiente.api else { return }
         carregando = true
-        defer { carregando = false }
+        defer { if !Task.isCancelled { carregando = false } }
         do {
             dados = try await api.metricas(periodo: periodo, data: dia)
             falha = nil
         } catch {
+            if error is CancellationError || Task.isCancelled { return }
             if !ambiente.tratar(error) {
                 falha = "Sem conexão com o servidor"
             }
