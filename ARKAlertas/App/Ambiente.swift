@@ -19,6 +19,10 @@ final class Ambiente {
     /// Entrada cuja folha de marcação está aberta.
     var entradaAberta: String?
     var aviso: String?
+    /// Tela "Reconectar ARKbancada" aberta (rota do push `ark_sessao` ou botão em Ajustes).
+    var reconectarAberto = false
+    /// Aba pedida por uma rota de notificação.
+    var abaPedida: AbaApp?
 
     @ObservationIgnored private var pendentes: [String: String] = [:]
 
@@ -139,7 +143,29 @@ final class Ambiente {
     }
 
     func abrir(rota: RotaNotificacao) {
-        if case .entrada(let id) = rota { entradaAberta = id }
+        switch rota {
+        case .entrada(let id): entradaAberta = id
+        case .reconectarARK:
+            abaPedida = .ajustes
+            reconectarAberto = true
+        case .saude: abaPedida = .ajustes
+        case .nenhuma: break
+        }
+    }
+
+    /// Apaga o token do Keychain e volta para a TelaToken.
+    func trocarToken() {
+        Chaveiro.apagar()
+        token = nil
+        api = nil
+        repositorio = nil
+        saude = nil
+        config = nil
+        entradasHoje = []
+        entradaAberta = nil
+        reconectarAberto = false
+        precisaToken = false
+        erro = nil
     }
 
     /// `arkalertas://entrada/<id>`

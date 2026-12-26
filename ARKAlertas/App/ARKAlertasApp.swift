@@ -37,6 +37,10 @@ struct RaizView: View {
             guard nova != .nenhuma else { return }
             ambiente.abrir(rota: nova)
             ambiente.rota = .nenhuma
+            if let pedida = ambiente.abaPedida {
+                aba = pedida
+                ambiente.abaPedida = nil
+            }
         }
         .onOpenURL { ambiente.abrir(url: $0) }
     }
@@ -69,8 +73,7 @@ struct RaizView: View {
         case .hoje: Hoje()
         case .metricas: TelaMetricas()
         case .historico: Historico()
-        default:
-            Text(aba.rawValue).foregroundStyle(Tema.texto)
+        case .ajustes: Ajustes()
         }
     }
 }
