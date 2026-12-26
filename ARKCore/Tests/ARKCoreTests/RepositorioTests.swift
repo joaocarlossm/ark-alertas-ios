@@ -1,7 +1,7 @@
 import XCTest
 @testable import ARKCore
 
-final class APIFalsa: APIARK, @unchecked Sendable {
+class APIFalsa: APIARK, @unchecked Sendable {
     var erro: ErroAPI?
     var servidor: [Entrada] = []
     var marcadas: [String] = []
@@ -170,5 +170,108 @@ final class RepositorioTests: XCTestCase {
         XCTAssertNil(try a.ler("x.json"))
         try a.gravar("x.json", Data("oi".utf8))
         XCTAssertEqual(try a.ler("x.json"), Data("oi".utf8))
+    }
+
+    func test_remarcar_durante_envio_nao_perde() async throws {
+        let api = PortaoAPI(); let r = repo(api)
+        let a = Task { await r.marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10) }
+        await api.esperarChamada()          // A está suspensa dentro da API
+        api.proximoErro = .rede("off")
+        let b = await r.marcar(id: "1", situacao: .naoPeguei, odd: nil, stake: nil)
+        XCTAssertEqual(b, .naFila)
+        api.liberar()
+        _ = await a.value
+        let p = await r.pendentesNaFila()
+        XCTAssertEqual(p, 1)
+        let e = await r.entradas()
+        XCTAssertEqual(e.first?.situacao, .naoPeguei)
+    }
+
+    func test_mesmo_segundo_nao_remove_nova() async throws {
+        let mem = MemoriaArmazenamento()
+        let t = Date(timeIntervalSince1970: 1_798_000_000)
+        let p1 = MarcacaoPendente(id: "1", situacao: .peguei, odd: 1.5, stake: 10, criadaEm: t)
+        let p2 = MarcacaoPendente(id: "1", situacao: .naoPeguei, odd: nil, stake: nil, criadaEm: t)
+        try mem.gravar("fila.json", try JSONEncoder.ark.encode([p1, p2]))
+        let r = Repositorio(api: FalhaNaSegunda(), armazenamento: mem, agora: { t })
+        let n = await r.enviarFila()
+        XCTAssertEqual(n, 1)
+        let restante = try JSONDecoder.ark.decode([MarcacaoPendente].self, from: try XCTUnwrap(mem.ler("fila.json")))
+        XCTAssertEqual(restante.map(\.chave), [p2.chave])
+    }
+
+    func test_falha_ao_gravar_fila_recusa() async {
+        let api = APIFalsa(); api.erro = .rede("off")
+        let a = agora
+        let r = Repositorio(api: api, armazenamento: GravacaoQuebrada(), agora: { a })
+        let res = await r.marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
+        XCTAssertEqual(res, .recusada("não foi possível guardar a marcação"))
+    }
+
+    func test_fila_ilegivel_faz_backup() async throws {
+        let mem = MemoriaArmazenamento(); let lixo = Data("lixo".utf8)
+        try mem.gravar("fila.json", lixo)
+        let api = APIFalsa(); api.erro = .rede("off")
+        let r = repo(api, mem)
+        let res = await r.marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
+        XCTAssertEqual(res, .naFila)
+        XCTAssertEqual(try mem.ler("fila.corrompida.json"), lixo)
+        let p = await r.pendentesNaFila()
+        XCTAssertEqual(p, 1)
+    }
+
+    func test_fila_ausente_nao_gera_backup() async throws {
+        let mem = MemoriaArmazenamento()
+        let api = APIFalsa(); api.erro = .rede("off")
+        _ = await repo(api, mem).marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
+        XCTAssertNil(try mem.ler("fila.corrompida.json"))
+    }
+}
+
+struct GravacaoQuebrada: Armazenamento {
+    func ler(_ nome: String) throws -> Data? { nil }
+    func gravar(_ nome: String, _ dados: Data) throws { throw CocoaError(.fileWriteUnknown) }
+}
+
+/// Primeira chamada de marcar passa; as seguintes falham por rede.
+final class FalhaNaSegunda: APIFalsa, @unchecked Sendable {
+    var chamadas = 0
+    override func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?) async throws -> Entrada {
+        chamadas += 1
+        if chamadas > 1 { throw ErroAPI.rede("off") }
+        return try await super.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
+    }
+}
+
+/// A primeira chamada de marcar suspende até `liberar()`; as seguintes usam `proximoErro`.
+final class PortaoAPI: APIFalsa, @unchecked Sendable {
+    var proximoErro: ErroAPI?
+    private let trava = NSLock()
+    private var primeira = true, jaChamou = false, jaSoltou = false
+    private var soltar: CheckedContinuation<Void, Never>?
+
+    func esperarChamada() async {
+        while !(trava.withLock { jaChamou }) { await Task.yield() }
+    }
+    func liberar() {
+        let c: CheckedContinuation<Void, Never>? = trava.withLock { jaSoltou = true; defer { soltar = nil }; return soltar }
+        c?.resume()
+    }
+
+    override func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?) async throws -> Entrada {
+        let ehPrimeira: Bool = trava.withLock { defer { primeira = false }; return primeira }
+        if ehPrimeira {
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                let imediato: Bool = trava.withLock {
+                    jaChamou = true
+                    if jaSoltou { return true }
+                    soltar = c; return false
+                }
+                if imediato { c.resume() }
+            }
+            return try await super.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
+        }
+        if let proximoErro { throw proximoErro }
+        return try await super.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
     }
 }

@@ -6,9 +6,12 @@ public struct MarcacaoPendente: Codable, Equatable, Sendable {
     public var odd: Double?
     public var stake: Double?
     public var criadaEm: Date
+    /// Identidade única da pendência (criadaEm tem resolução de 1 s e não serve para isso).
+    public var chave: UUID
 
-    public init(id: String, situacao: Situacao, odd: Double?, stake: Double?, criadaEm: Date) {
-        self.id = id; self.situacao = situacao; self.odd = odd; self.stake = stake; self.criadaEm = criadaEm
+    public init(id: String, situacao: Situacao, odd: Double?, stake: Double?, criadaEm: Date,
+                chave: UUID = UUID()) {
+        self.id = id; self.situacao = situacao; self.odd = odd; self.stake = stake; self.criadaEm = criadaEm; self.chave = chave
     }
 }
 
@@ -23,6 +26,7 @@ public actor Repositorio {
 
     private static let arquivoCache = "entradas.json"
     private static let arquivoFila = "fila.json"
+    private static let arquivoCorrompida = "fila.corrompida.json"
     private static let diasDeCache = 60
 
     public init(api: APIARK, armazenamento: Armazenamento,
@@ -63,10 +67,12 @@ public actor Repositorio {
     }
 
     public func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?) async -> ResultadoMarcacao {
+        // Só o que existia antes do await é superado por este envio (o actor é reentrante).
+        let superadas = Set(lerFila().filter { $0.id == id }.map(\.chave))
         do {
             let e = try await api.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
             upsert(e)
-            removerDaFila(id)
+            removerDaFila(chaves: superadas)
             return .enviada(e)
         } catch ErroAPI.invalido(let msg) {
             return .recusada(msg)
@@ -75,7 +81,7 @@ public actor Repositorio {
         } catch {
             var fila = lerFila().filter { $0.id != id }
             fila.append(MarcacaoPendente(id: id, situacao: situacao, odd: odd, stake: stake, criadaEm: agora()))
-            salvarFila(fila)
+            guard salvarFila(fila) else { return .recusada("não foi possível guardar a marcação") }
             return .naFila
         }
     }
@@ -86,10 +92,10 @@ public actor Repositorio {
             do {
                 let e = try await api.marcar(id: p.id, situacao: p.situacao, odd: p.odd, stake: p.stake)
                 upsert(e)
-                removerDaFila(p.id, criadaEm: p.criadaEm)
+                removerDaFila(chaves: [p.chave])
                 enviadas += 1
             } catch ErroAPI.invalido, ErroAPI.naoEncontrado {
-                removerDaFila(p.id, criadaEm: p.criadaEm)
+                removerDaFila(chaves: [p.chave])
             } catch {
                 break
             }
@@ -115,8 +121,16 @@ public actor Repositorio {
         return v
     }
 
-    private func salvarFila(_ v: [MarcacaoPendente]) {
-        if let d = try? JSONEncoder.ark.encode(v) { try? armazenamento.gravar(Self.arquivoFila, d) }
+    /// Antes de sobrescrever uma fila ilegível, guarda os bytes em "fila.corrompida.json".
+    @discardableResult
+    private func salvarFila(_ v: [MarcacaoPendente]) -> Bool {
+        if let bruto = try? armazenamento.ler(Self.arquivoFila),
+           (try? JSONDecoder.ark.decode([MarcacaoPendente].self, from: bruto)) == nil {
+            guard (try? armazenamento.gravar(Self.arquivoCorrompida, bruto)) != nil else { return false }
+        }
+        guard let d = try? JSONEncoder.ark.encode(v),
+              (try? armazenamento.gravar(Self.arquivoFila, d)) != nil else { return false }
+        return true
     }
 
     private func upsert(_ e: Entrada) {
@@ -125,10 +139,10 @@ public actor Repositorio {
         salvarCache(cache)
     }
 
-    /// Com `criadaEm`, só remove a pendência exata (uma remarcação feita durante o envio sobrevive).
-    private func removerDaFila(_ id: String, criadaEm: Date? = nil) {
+    private func removerDaFila(chaves: Set<UUID>) {
+        guard !chaves.isEmpty else { return }
         let fila = lerFila()
-        let nova = fila.filter { $0.id != id || (criadaEm != nil && $0.criadaEm != criadaEm) }
+        let nova = fila.filter { !chaves.contains($0.chave) }
         if nova.count != fila.count { salvarFila(nova) }
     }
 }
