@@ -24,13 +24,25 @@ public enum Datas {
 
     /// Lê "2026-12-26T18:04:12+00:00" com ou sem fração de segundo.
     public static func lerTimestamp(_ s: String) -> Date? {
-        let comFracao = ISO8601DateFormatter()
-        comFracao.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = comFracao.date(from: s) { return d }
-        let semFracao = ISO8601DateFormatter()
-        semFracao.formatOptions = [.withInternetDateTime]
-        return semFracao.date(from: s)
+        if let d = isoComFracao.date(from: s) { return d }
+        if let d = isoSemFracao.date(from: s) { return d }
+        // Alguns SDKs rejeitam 6 dígitos de fração: descarta a fração e tenta de novo.
+        let semFracao = s.replacingOccurrences(of: "\\.\\d+", with: "", options: .regularExpression)
+        guard semFracao != s else { return nil }
+        return isoSemFracao.date(from: semFracao)
     }
+
+    private static let isoComFracao: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    private static let isoSemFracao: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
 
     /// Escreve no formato do servidor: "YYYY-MM-DDTHH:MM:SS+00:00".
     public static func formatarTimestamp(_ d: Date) -> String {

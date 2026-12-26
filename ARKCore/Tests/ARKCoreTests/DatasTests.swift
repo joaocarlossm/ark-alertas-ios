@@ -7,14 +7,12 @@ final class DatasTests: XCTestCase {
         let depois = Datas.lerTimestamp("2026-12-27T03:10:00+00:00")!
         XCTAssertEqual(Datas.diaBrasilia(antes), "2026-12-26")
         XCTAssertEqual(Datas.diaBrasilia(depois), "2026-12-27")
+        defer { unsetenv("TZ"); tzset(); NSTimeZone.resetSystemTimeZone() }
         setenv("TZ", "Asia/Tokyo", 1)
         tzset()
         NSTimeZone.resetSystemTimeZone()
         XCTAssertEqual(Datas.diaBrasilia(antes), "2026-12-26")
         XCTAssertEqual(Datas.diaBrasilia(depois), "2026-12-27")
-        unsetenv("TZ")
-        tzset()
-        NSTimeZone.resetSystemTimeZone()
     }
 
     func test_somar_dias() {
@@ -26,5 +24,13 @@ final class DatasTests: XCTestCase {
 
     func test_fuso() {
         XCTAssertEqual(Datas.fusoBrasilia.identifier, "America/Sao_Paulo")
+    }
+}
+
+extension DatasTests {
+    func test_fracao_igual_sem_fracao() {
+        let a = Datas.lerTimestamp("2026-12-01T10:00:00.123456+00:00")!
+        let b = Datas.lerTimestamp("2026-12-01T10:00:00+00:00")!
+        XCTAssertEqual(a.timeIntervalSince1970, b.timeIntervalSince1970, accuracy: 1.0)
     }
 }

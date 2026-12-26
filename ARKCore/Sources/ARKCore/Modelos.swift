@@ -44,6 +44,38 @@ public struct Entrada: Codable, Identifiable, Equatable, Sendable {
         self.marcadoEm = marcadoEm; self.escudoCasa = escudoCasa; self.escudoFora = escudoFora
     }
 
+    enum CodingKeys: String, CodingKey {
+        case id, alerta, casa, fora, campeonato, minuto, golsAviso, placarAviso, enviadoEm
+        case placarFinal, resultado, situacao, odd, stake, marcadoEm, escudoCasa, escudoFora
+    }
+
+    /// Escudo é cosmético: URL inválida vira nil em vez de derrubar a decodificação.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        alerta = try c.decode(String.self, forKey: .alerta)
+        casa = try c.decodeIfPresent(String.self, forKey: .casa)
+        fora = try c.decodeIfPresent(String.self, forKey: .fora)
+        campeonato = try c.decodeIfPresent(String.self, forKey: .campeonato)
+        minuto = try c.decodeIfPresent(Int.self, forKey: .minuto)
+        golsAviso = try c.decodeIfPresent(Int.self, forKey: .golsAviso)
+        placarAviso = try c.decodeIfPresent(String.self, forKey: .placarAviso)
+        enviadoEm = try c.decode(Date.self, forKey: .enviadoEm)
+        placarFinal = try c.decodeIfPresent(String.self, forKey: .placarFinal)
+        resultado = try c.decodeIfPresent(Resultado.self, forKey: .resultado)
+        situacao = try c.decodeIfPresent(Situacao.self, forKey: .situacao)
+        odd = try c.decodeIfPresent(Double.self, forKey: .odd)
+        stake = try c.decodeIfPresent(Double.self, forKey: .stake)
+        marcadoEm = try c.decodeIfPresent(Date.self, forKey: .marcadoEm)
+        escudoCasa = Self.urlTolerante((try? c.decodeIfPresent(String.self, forKey: .escudoCasa)) ?? nil)
+        escudoFora = Self.urlTolerante((try? c.decodeIfPresent(String.self, forKey: .escudoFora)) ?? nil)
+    }
+
+    private static func urlTolerante(_ s: String?) -> URL? {
+        guard let s, !s.isEmpty else { return nil }
+        return URL(string: s)
+    }
+
     public var pendenteMarcacao: Bool { situacao == nil }
 
     public func estadoResultado(agora: Date) -> EstadoResultado {

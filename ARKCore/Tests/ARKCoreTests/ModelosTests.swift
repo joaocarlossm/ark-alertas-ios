@@ -2,7 +2,7 @@ import XCTest
 @testable import ARKCore
 
 final class ModelosTests: XCTestCase {
-    private func entrada(_ json: String) throws -> Entrada {
+    func entrada(_ json: String) throws -> Entrada {
         try JSONDecoder.ark.decode(Entrada.self, from: Data(json.utf8))
     }
 
@@ -93,5 +93,17 @@ final class ModelosTests: XCTestCase {
         let e = try entrada(Fixtures.entradaCompleta.replacingOccurrences(of: ".123456", with: ""))
         let volta = try JSONDecoder.ark.decode(Entrada.self, from: JSONEncoder.ark.encode(e))
         XCTAssertEqual(e, volta)
+    }
+}
+
+extension ModelosTests {
+    func test_escudo_invalido_vira_nil() throws {
+        for ruim in ["", "http://a b/%%%"] {
+            let json = Fixtures.entradaCompleta.replacingOccurrences(
+                of: "\"https://exemplo.com/genoa.png\"", with: "\"\(ruim)\"")
+            let e = try entrada(json)
+            XCTAssertNil(e.escudoCasa, ruim)
+            XCTAssertEqual(e.id, "40985")
+        }
     }
 }
