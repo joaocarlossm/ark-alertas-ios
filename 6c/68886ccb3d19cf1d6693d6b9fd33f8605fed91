@@ -1,0 +1,27 @@
+ARKCore/Sources/ARKCore/Armazenamento.swift
+  s_57e86fbe987e75::t_f96dc082b10848 1-41
+ARKCore/Sources/ARKCore/Notificacoes.swift
+  s_57e86fbe987e75::t_d28def714cc113 1-54
+ARKCore/Tests/ARKCoreTests/NotificacoesTests.swift
+  s_57e86fbe987e75::t_f568ef75cfb186 1-34
+ARKCore/Tests/ARKCoreTests/RepositorioTests.swift
+  s_57e86fbe987e75::t_20ba9ae90d789f 1-174
+ARKCore/Sources/ARKCore/Repositorio.swift
+  s_57e86fbe987e75::t_3ff182b2dfc338 1-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c68886ccb3d19cf1d6693d6b9fd33f8605fed91",
+  "prompts": {},
+  "sessions": {
+    "s_57e86fbe987e75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "540f9689-ff4d-48ce-9fa4-b2d5a150620b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
