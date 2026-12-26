@@ -67,6 +67,8 @@ struct RaizView: View {
     @ViewBuilder private var conteudo: some View {
         switch aba {
         case .hoje: Hoje()
+        case .metricas: TelaMetricas()
+        case .historico: Historico()
         default:
             Text(aba.rawValue).foregroundStyle(Tema.texto)
         }
