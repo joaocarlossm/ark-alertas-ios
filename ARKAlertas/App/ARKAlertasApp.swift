@@ -1,3 +1,4 @@
+import ARKCore
 import SwiftUI
 
 @main
@@ -14,35 +15,60 @@ struct ARKAlertasApp: App {
     }
 }
 
-/// Sem token (ou token recusado) → TelaToken; senão, as 4 abas (vazias por enquanto).
+/// Sem token (ou token recusado) → TelaToken; senão, as 4 abas (só Hoje tem conteúdo por enquanto).
 struct RaizView: View {
     @Environment(Ambiente.self) private var ambiente
     @Environment(\.scenePhase) private var fase
+    @State private var aba: AbaApp = .hoje
 
     var body: some View {
         Group {
             if ambiente.token == nil || ambiente.precisaToken {
                 TelaToken()
             } else {
-                TabView {
-                    aba("Hoje", "bolt.fill")
-                    aba("Métricas", "chart.bar.fill")
-                    aba("Histórico", "clock.fill")
-                    aba("Ajustes", "gearshape.fill")
-                }
+                principal
             }
         }
         .task(id: ambiente.token) { await ambiente.atualizarTudo() }
         .onChange(of: fase) { _, nova in
             if nova == .active { Task { await ambiente.atualizarTudo() } }
         }
+        .onChange(of: ambiente.rota, initial: true) { _, nova in
+            guard nova != .nenhuma else { return }
+            ambiente.abrir(rota: nova)
+            ambiente.rota = .nenhuma
+        }
+        .onOpenURL { ambiente.abrir(url: $0) }
     }
 
-    private func aba(_ titulo: String, _ icone: String) -> some View {
-        ZStack {
-            Color(red: 0x07 / 255, green: 0x08 / 255, blue: 0x0A / 255).ignoresSafeArea()
-            Text(titulo).foregroundStyle(Color(red: 0xF2 / 255, green: 0xF4 / 255, blue: 0xF7 / 255))
+    private var principal: some View {
+        ZStack(alignment: .bottom) {
+            ZStack {
+                Tema.fundo.ignoresSafeArea()
+                RadialGradient(colors: [Color(hex: "#14301F"), Color(hex: "#0A0C0F"), Tema.fundo],
+                               center: .top, startRadius: 0, endRadius: 520)
+                    .ignoresSafeArea()
+                conteudo
+            }
+            BarraAbasFlutuante(selecao: $aba)
+                .padding(.bottom, 8)
         }
-        .tabItem { Label(titulo, systemImage: icone) }
+        .sheet(item: Binding(
+            get: { ambiente.entradaAberta.map(IdEntrada.init) },
+            set: { ambiente.entradaAberta = $0?.id }
+        )) { item in
+            Marcar(entradaId: item.id)
+                .presentationDetents([.large])
+                .presentationCornerRadius(Tema.cantoSheet)
+                .presentationBackground(Color(hex: "#111418"))
+        }
+    }
+
+    @ViewBuilder private var conteudo: some View {
+        switch aba {
+        case .hoje: Hoje()
+        default:
+            Text(aba.rawValue).foregroundStyle(Tema.texto)
+        }
     }
 }

@@ -15,6 +15,10 @@ final class Ambiente {
     var erro: String?
     var api: APIARK?
     var repositorio: Repositorio?
+    var entradasHoje: [Entrada] = []
+    /// Entrada cuja folha de marcação está aberta.
+    var entradaAberta: String?
+    var aviso: String?
 
     @ObservationIgnored private var pendentes: [String: String] = [:]
     @ObservationIgnored private var atualizando = false
@@ -84,6 +88,7 @@ final class Ambiente {
 
         await enviarPendentes()
         _ = await repositorio.enviarFila()
+        await recarregarEntradas()
 
         let hoje = Datas.diaBrasilia(Date())
         var falhou = false
@@ -94,6 +99,35 @@ final class Ambiente {
         do { config = try await api.config() }
         catch { if tratar(error) { return }; falhou = true }
         if !falhou { erro = nil }
+        await recarregarEntradas()
+    }
+
+    func recarregarEntradas() async {
+        guard let repositorio else { return }
+        entradasHoje = await repositorio.entradas(doDia: Datas.diaBrasilia(Date()))
+    }
+
+    /// Marca e atualiza a lista; encerra a Live Activity se o servidor aceitou.
+    func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?) async -> ResultadoMarcacao {
+        guard let repositorio else { return .recusada("Sem conexão com o servidor") }
+        let r = await repositorio.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
+        switch r {
+        case .enviada, .naFila: await AtividadesAoVivo.encerrar(entradaId: id)
+        case .recusada: break
+        }
+        await recarregarEntradas()
+        return r
+    }
+
+    func abrir(rota: RotaNotificacao) {
+        if case .entrada(let id) = rota { entradaAberta = id }
+    }
+
+    /// `arkalertas://entrada/<id>`
+    func abrir(url: URL) {
+        guard url.scheme == "arkalertas", url.host == "entrada" else { return }
+        let id = url.lastPathComponent
+        if !id.isEmpty, id != "/" { entradaAberta = id }
     }
 
     /// Devolve true se o erro foi "não autorizado" (token inválido: para tudo).
