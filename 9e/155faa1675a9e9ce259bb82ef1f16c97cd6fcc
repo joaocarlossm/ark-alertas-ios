@@ -1,0 +1,39 @@
+ARKAlertas/App/ARKAlertasApp.swift
+  s_57e86fbe987e75::t_d468fb64ea96a7 45-50
+ARKAlertas/App/Ambiente.swift
+  s_57e86fbe987e75::t_0d921468642e58 4-10,33-34,97,110-111,113-123,126-139,146,159-167,184,190-192,220-223
+ARKAlertas/App/AppDelegate.swift
+  s_57e86fbe987e75::t_01e8633bcb4ad4 7,10-13,56-65,76-77,80,84-88,105,109-110,112-114
+ARKAlertas/App/AtividadesAoVivo.swift
+  s_57e86fbe987e75::t_c740d7450a3972 16-23
+ARKAlertas/Telas/Ajustes.swift
+  s_57e86fbe987e75::t_79883187eea2fd 16,131-142,222-227,309,312
+ARKAlertas/Telas/CardEntrada.swift
+  s_57e86fbe987e75::t_45bde5e0412b61 32-34
+ARKAlertas/Telas/Historico.swift
+  s_57e86fbe987e75::t_688c8c3fefb352 3,59-62,123,137,154-158,195
+ARKAlertas/Telas/Hoje.swift
+  s_57e86fbe987e75::t_2fc0e7d1cc5042 83-85,93-102
+ARKAlertas/Telas/Marcar.swift
+  s_57e86fbe987e75::t_9abe2b522dedf9 35-37,58,76,92,116-132,219,240-242
+ARKCore/Sources/ARKCore/Repositorio.swift
+  s_57e86fbe987e75::t_71517bca2aa040 41-43,109,135
+ARKWidgets/WidgetHoje.swift
+  s_57e86fbe987e75::t_0285c2120b479f 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e155faa1675a9e9ce259bb82ef1f16c97cd6fcc",
+  "prompts": {},
+  "sessions": {
+    "s_57e86fbe987e75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "540f9689-ff4d-48ce-9fa4-b2d5a150620b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
