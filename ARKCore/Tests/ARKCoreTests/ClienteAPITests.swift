@@ -128,6 +128,10 @@ final class ClienteAPITests: XCTestCase {
         await assertErro(status: 422, json: #"{"detail":"entrada sem gols do aviso: x"}"#,
                          esperado: .invalido("entrada sem gols do aviso: x"))
     }
+    func test_erro_422_detail_vazio() async {
+        await assertErro(status: 422, json: #"{"detail":""}"#, esperado: .invalido("valor inválido"))
+        await assertErro(status: 422, json: #"{"detail":"  "}"#, esperado: .invalido("valor inválido"))
+    }
     func test_erro_422_lista() async {
         await assertErro(status: 422, json: #"{"detail":[{"loc":["body","odd"],"msg":"m","type":"t"}]}"#,
                          esperado: .invalido("valor inválido"))

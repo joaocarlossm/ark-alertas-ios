@@ -5,15 +5,20 @@ class APIFalsa: APIARK, @unchecked Sendable {
     var erro: ErroAPI?
     var servidor: [Entrada] = []
     var marcadas: [String] = []
+    var situacoesMarcadas: [Situacao] = []
+    var aoBuscar: (@Sendable () async -> Void)?
 
     func saude() async throws -> Saude { throw ErroAPI.rede("x") }
     func entradas(desde: String, ate: String) async throws -> [Entrada] {
         if let erro { throw erro }
-        return servidor
+        let lista = servidor
+        await aoBuscar?()
+        return lista
     }
     func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?) async throws -> Entrada {
         if let erro { throw erro }
         marcadas.append(id)
+        situacoesMarcadas.append(situacao)
         var e = servidor.first { $0.id == id } ?? Entrada(id: id, alerta: "TRIPLEX", enviadoEm: Date(timeIntervalSince1970: 1_798_000_000))
         e.situacao = situacao; e.odd = odd; e.stake = stake
         return e
@@ -195,9 +200,10 @@ final class RepositorioTests: XCTestCase {
         try mem.gravar("fila.json", try JSONEncoder.ark.encode([p1, p2]))
         let r = Repositorio(api: FalhaNaSegunda(), armazenamento: mem, agora: { t })
         let n = await r.enviarFila()
+        // Mesmo id no mesmo segundo: vale a que entrou depois (p2); a p1 é superada e não é enviada.
         XCTAssertEqual(n, 1)
         let restante = try JSONDecoder.ark.decode([MarcacaoPendente].self, from: try XCTUnwrap(mem.ler("fila.json")))
-        XCTAssertEqual(restante.map(\.chave), [p2.chave])
+        XCTAssertEqual(restante, [])
     }
 
     func test_falha_ao_gravar_fila_recusa() async {
@@ -225,6 +231,117 @@ final class RepositorioTests: XCTestCase {
         let api = APIFalsa(); api.erro = .rede("off")
         _ = await repo(api, mem).marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
         XCTAssertNil(try mem.ler("fila.corrompida.json"))
+    }
+
+    // MARK: recusadas, geração e fila por id
+
+    func test_fila_recusada_vai_para_recusadas_com_mensagem() async {
+        let api = APIFalsa(); let r = repo(api)
+        api.erro = .rede("off")
+        _ = await r.marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
+        api.erro = .invalido("odd baixa")
+        let n = await r.enviarFila()
+        XCTAssertEqual(n, 0)
+        let fila = await r.pendentesNaFila()
+        let rec = await r.recusadas()
+        let cont = await r.contarRecusadas()
+        XCTAssertEqual(fila, 0)
+        XCTAssertEqual(cont, 1)
+        XCTAssertEqual(rec.first?.erro, "odd baixa")
+        XCTAssertEqual(rec.first?.marcacao.id, "1")
+        XCTAssertEqual(rec.first?.marcacao.odd, 1.5)
+    }
+
+    func test_fila_nao_encontrada_e_recusadas_acumulam_e_limpam() async {
+        let api = APIFalsa(); let r = repo(api)
+        api.erro = .rede("off")
+        _ = await r.marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
+        _ = await r.marcar(id: "2", situacao: .naoPeguei, odd: nil, stake: nil)
+        api.erro = .naoEncontrado
+        _ = await r.enviarFila()
+        let rec = await r.recusadas()
+        XCTAssertEqual(Set(rec.map(\.marcacao.id)), ["1", "2"])
+        XCTAssertEqual(Set(rec.map(\.erro)), ["entrada não encontrada"])
+        await r.limparRecusadas()
+        let c = await r.contarRecusadas()
+        XCTAssertEqual(c, 0)
+    }
+
+    func test_erro_de_rede_mantem_na_fila_e_nao_recusa() async {
+        let api = APIFalsa(); let r = repo(api)
+        api.erro = .rede("off")
+        _ = await r.marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
+        _ = await r.enviarFila()
+        let fila = await r.pendentesNaFila()
+        let cont = await r.contarRecusadas()
+        XCTAssertEqual(fila, 1)
+        XCTAssertEqual(cont, 0)
+    }
+
+    func test_atualizar_nao_sobrescreve_upsert_mais_novo() async throws {
+        let api = APIFalsa(); let r = repo(api)
+        try await prepararCache(api, r, [entrada("1")])
+        let velha = entrada("1")   // o servidor ainda devolve sem marcação
+        api.servidor = [velha]
+        api.aoBuscar = { [r] in
+            _ = await r.marcar(id: "1", situacao: .peguei, odd: 1.8, stake: 10)
+        }
+        try await r.atualizar(desde: "2026-12-01", ate: "2026-12-27")
+        let e = await r.entradas()
+        XCTAssertEqual(e.count, 1)
+        XCTAssertEqual(e.first?.situacao, .peguei)
+        XCTAssertEqual(e.first?.odd, 1.8)
+    }
+
+    func test_atualizar_mantem_entrada_nova_ausente_da_resposta() async throws {
+        let api = APIFalsa(); let r = repo(api)
+        api.servidor = []
+        api.aoBuscar = { [r] in
+            _ = await r.marcar(id: "9", situacao: .semTempo, odd: nil, stake: nil)
+        }
+        try await r.atualizar(desde: "2026-12-01", ate: "2026-12-27")
+        let e = await r.entradas()
+        XCTAssertEqual(e.map(\.id), ["9"])
+    }
+
+    func test_atualizar_ainda_substitui_o_que_nao_mudou_durante_a_busca() async throws {
+        let api = APIFalsa(); let r = repo(api)
+        _ = await r.marcar(id: "1", situacao: .peguei, odd: 1.5, stake: 10)
+        var nova = entrada("1"); nova.resultado = .green
+        api.servidor = [nova]
+        try await r.atualizar(desde: "2026-12-01", ate: "2026-12-27")
+        let e = await r.entradas()
+        XCTAssertEqual(e.first?.resultado, .green)
+    }
+
+    func test_enviarFila_envia_so_a_mais_nova_por_id() async throws {
+        let api = APIFalsa(); let mem = MemoriaArmazenamento(); let r = repo(api, mem)
+        let velha = MarcacaoPendente(id: "1", situacao: .naoPeguei, odd: nil, stake: nil,
+                                     criadaEm: agora.addingTimeInterval(-100))
+        let nova = MarcacaoPendente(id: "1", situacao: .peguei, odd: 1.7, stake: 10, criadaEm: agora)
+        let outra = MarcacaoPendente(id: "2", situacao: .semTempo, odd: nil, stake: nil,
+                                     criadaEm: agora.addingTimeInterval(-50))
+        try mem.gravar("fila.json", try JSONEncoder.ark.encode([nova, velha, outra]))
+        let n = await r.enviarFila()
+        XCTAssertEqual(n, 2)
+        XCTAssertEqual(api.marcadas.sorted(), ["1", "2"])
+        XCTAssertEqual(api.situacoesMarcadas.filter { $0 == .naoPeguei }.count, 0)
+        let fila = await r.pendentesNaFila()
+        XCTAssertEqual(fila, 0)
+    }
+
+    func test_enviarFila_remove_superada_mesmo_se_o_envio_falha() async throws {
+        let api = APIFalsa(); let mem = MemoriaArmazenamento(); let r = repo(api, mem)
+        let velha = MarcacaoPendente(id: "1", situacao: .naoPeguei, odd: nil, stake: nil,
+                                     criadaEm: agora.addingTimeInterval(-100))
+        let nova = MarcacaoPendente(id: "1", situacao: .peguei, odd: 1.7, stake: 10, criadaEm: agora)
+        try mem.gravar("fila.json", try JSONEncoder.ark.encode([velha, nova]))
+        api.erro = .rede("off")
+        _ = await r.enviarFila()
+        let fila = await r.pendentesNaFila()
+        XCTAssertEqual(fila, 1)
+        let e = await r.entradas()
+        XCTAssertTrue(e.isEmpty) // cache vazio; só conferindo que nada quebrou
     }
 }
 

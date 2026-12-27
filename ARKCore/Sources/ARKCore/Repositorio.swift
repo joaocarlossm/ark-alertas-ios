@@ -15,6 +15,17 @@ public struct MarcacaoPendente: Codable, Equatable, Sendable {
     }
 }
 
+/// Marcação que o servidor recusou ao reenviar a fila (422/404); fica guardada para o usuário ver.
+public struct MarcacaoRecusada: Codable, Equatable, Sendable {
+    public var marcacao: MarcacaoPendente
+    public var erro: String
+    public var em: Date
+
+    public init(marcacao: MarcacaoPendente, erro: String, em: Date) {
+        self.marcacao = marcacao; self.erro = erro; self.em = em
+    }
+}
+
 public enum ResultadoMarcacao: Equatable, Sendable {
     case enviada(Entrada), naFila, recusada(String)
 }
@@ -23,10 +34,14 @@ public actor Repositorio {
     private let api: APIARK
     private let armazenamento: Armazenamento
     private let agora: @Sendable () -> Date
+    /// Contador monotônico; `geracaoUpsert[id]` = valor no último upsert daquela entrada.
+    private var contador = 0
+    private var geracaoUpsert: [String: Int] = [:]
 
     private static let arquivoCache = "entradas.json"
     private static let arquivoFila = "fila.json"
     private static let arquivoCorrompida = "fila.corrompida.json"
+    private static let arquivoRecusadas = "fila.recusadas.json"
     private static let diasDeCache = 60
 
     public init(api: APIARK, armazenamento: Armazenamento,
@@ -52,15 +67,26 @@ public actor Repositorio {
 
     public func pendentesNaFila() -> Int { lerFila().count }
 
+    public func recusadas() -> [MarcacaoRecusada] { lerRecusadas() }
+    public func contarRecusadas() -> Int { lerRecusadas().count }
+    public func limparRecusadas() {
+        if let d = try? JSONEncoder.ark.encode([MarcacaoRecusada]()) { try? armazenamento.gravar(Self.arquivoRecusadas, d) }
+    }
+
     // MARK: rede
 
     public func atualizar(desde: String, ate: String) async throws {
+        let inicio = contador
         let recebidas = try await api.entradas(desde: desde, ate: ate)
-        let mantidas = lerCache().filter { e in
+        // Entradas gravadas (marcar/fila) depois que a busca começou são mais novas que a resposta.
+        let maisNovas = Set(geracaoUpsert.filter { $0.value > inicio }.keys)
+        let atuais = lerCache()
+        let mantidas = atuais.filter { e in
+            if maisNovas.contains(e.id) { return true }
             let d = Datas.diaBrasilia(e.enviadoEm)
             return !(d >= desde && d <= ate)
         }
-        var cache = mantidas + recebidas
+        var cache = mantidas + recebidas.filter { !maisNovas.contains($0.id) }
         let limite = agora().addingTimeInterval(-Double(Self.diasDeCache) * 86400)
         cache.removeAll { $0.enviadoEm < limite }
         salvarCache(cache)
@@ -88,19 +114,49 @@ public actor Repositorio {
 
     public func enviarFila() async -> Int {
         var enviadas = 0
+        podarSuperadas()
         for p in lerFila().sorted(by: { $0.criadaEm < $1.criadaEm }) {
+            // Pode ter sido superada (ou enviada) enquanto outra requisição estava em andamento.
+            let atual = lerFila()
+            guard atual.contains(where: { $0.chave == p.chave }),
+                  !atual.contains(where: { $0.id == p.id && $0.chave != p.chave && $0.criadaEm > p.criadaEm })
+            else { continue }
             do {
                 let e = try await api.marcar(id: p.id, situacao: p.situacao, odd: p.odd, stake: p.stake)
                 upsert(e)
                 removerDaFila(chaves: [p.chave])
                 enviadas += 1
-            } catch ErroAPI.invalido, ErroAPI.naoEncontrado {
-                removerDaFila(chaves: [p.chave])
+            } catch ErroAPI.invalido(let msg) {
+                recusar(p, msg)
+            } catch ErroAPI.naoEncontrado {
+                recusar(p, "entrada não encontrada")
             } catch {
                 break
             }
         }
         return enviadas
+    }
+
+    /// Fica só a mais nova de cada id (empate de `criadaEm`: a que entrou depois na fila).
+    private func podarSuperadas() {
+        let fila = lerFila()
+        var melhor: [String: Int] = [:]
+        for (i, p) in fila.enumerated() {
+            if let j = melhor[p.id], fila[j].criadaEm > p.criadaEm { continue }
+            melhor[p.id] = i
+        }
+        let manter = Set(melhor.values)
+        let nova = fila.enumerated().filter { manter.contains($0.offset) }.map(\.element)
+        if nova.count != fila.count { salvarFila(nova) }
+    }
+
+    /// Guarda a marcação recusada antes de tirá-la da fila; se não der para guardar, ela continua na fila.
+    private func recusar(_ p: MarcacaoPendente, _ erro: String) {
+        var todas = lerRecusadas()
+        todas.append(MarcacaoRecusada(marcacao: p, erro: erro, em: agora()))
+        guard let d = try? JSONEncoder.ark.encode(todas),
+              (try? armazenamento.gravar(Self.arquivoRecusadas, d)) != nil else { return }
+        removerDaFila(chaves: [p.chave])
     }
 
     // MARK: persistência (arquivo ilegível = vazio)
@@ -113,6 +169,12 @@ public actor Repositorio {
 
     private func salvarCache(_ v: [Entrada]) {
         if let d = try? JSONEncoder.ark.encode(v) { try? armazenamento.gravar(Self.arquivoCache, d) }
+    }
+
+    private func lerRecusadas() -> [MarcacaoRecusada] {
+        guard let d = try? armazenamento.ler(Self.arquivoRecusadas),
+              let v = try? JSONDecoder.ark.decode([MarcacaoRecusada].self, from: d) else { return [] }
+        return v
     }
 
     private func lerFila() -> [MarcacaoPendente] {
@@ -137,6 +199,8 @@ public actor Repositorio {
         var cache = lerCache()
         if let i = cache.firstIndex(where: { $0.id == e.id }) { cache[i] = e } else { cache.append(e) }
         salvarCache(cache)
+        contador += 1
+        geracaoUpsert[e.id] = contador
     }
 
     private func removerDaFila(chaves: Set<UUID>) {

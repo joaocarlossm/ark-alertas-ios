@@ -195,7 +195,8 @@ public struct ClienteAPI: APIARK {
     /// `detail` string → o texto; lista (ou qualquer outra forma) → "valor inválido".
     private static func detalhe422(_ data: Data) -> String {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let s = obj["detail"] as? String else { return "valor inválido" }
+              let s = obj["detail"] as? String,
+              !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "valor inválido" }
         return s
     }
 }
