@@ -147,7 +147,8 @@ struct TelaMetricas: View {
                 Spacer()
                 Text(Self.pct(g.acerto)).font(.system(size: 18, weight: .bold, design: .rounded))
             }
-            BarraAcerto(acerto: g.acerto, empate: g.oddMedia.map { Formato.acertoEmpate(odd: $0) })
+            BarraAcerto(empate: g.oddMedia.map { Formato.acertoEmpate(odd: $0) },
+                        metodo: g.acerto, peguei: g.acertoPegas, corMetodo: cor)
             linha("Recebidas", "\(g.recebidas)")
             linha("Greens / reds", "\(g.greens) / \(g.reds)")
             linha("Pegas", "\(g.pegas)")
@@ -208,40 +209,65 @@ struct TelaMetricas: View {
     }
 }
 
-/// Barra horizontal de acerto (verde) com linha vertical no ponto de empate da odd média.
+/// Trilha 0–100% com três marcas: empate (tracejada), método (cor do alerta) e peguei (verde).
+/// Valor nil → marca escondida e "—" na legenda.
 private struct BarraAcerto: View {
-    let acerto: Double?
     let empate: Double?
+    let metodo: Double?
+    let peguei: Double?
+    let corMetodo: Color
+
+    private let neutro = Color(hex: "#9BA3AF")
+    private let verde = Color(hex: "#3DF07A")
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
             GeometryReader { geo in
                 let w = geo.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color(hex: "#1E2228"))
-                    if let acerto {
-                        Capsule().fill(Tema.green).frame(width: max(0, min(1, acerto)) * w)
-                    }
+                    Capsule().fill(Color(hex: "#1E2228")).frame(height: 8)
                     if let empate {
-                        Rectangle().fill(Tema.texto)
-                            .frame(width: 2, height: 14)
-                            .offset(x: max(0, min(1, empate)) * w - 1)
+                        Path { p in
+                            let x = pos(empate, w)
+                            p.move(to: CGPoint(x: x, y: 0))
+                            p.addLine(to: CGPoint(x: x, y: 18))
+                        }
+                        .stroke(neutro, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+                    }
+                    if let metodo {
+                        Rectangle().fill(corMetodo).frame(width: 3, height: 18).offset(x: pos(metodo, w) - 1.5)
+                    }
+                    if let peguei {
+                        Rectangle().fill(verde).frame(width: 3, height: 18).offset(x: pos(peguei, w) - 1.5)
                     }
                 }
-                .frame(height: 8)
-                .frame(maxHeight: .infinity)
+                .frame(height: 18)
             }
-            .frame(height: 14)
-            if let empate {
-                GeometryReader { geo in
-                    Text("empate " + TelaMetricas.pct(empate))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Tema.secundario)
-                        .fixedSize()
-                        .position(x: min(max(empate * geo.size.width, 36), geo.size.width - 36), y: 6)
-                }
-                .frame(height: 12)
+            .frame(height: 18)
+            HStack(spacing: 12) {
+                legenda("Empate", empate, neutro, tracejada: true)
+                legenda("Método", metodo, corMetodo, tracejada: false)
+                legenda("Peguei", peguei, verde, tracejada: false)
+                Spacer(minLength: 0)
             }
+        }
+    }
+
+    private func pos(_ v: Double, _ w: CGFloat) -> CGFloat { CGFloat(max(0, min(1, v))) * w }
+
+    private func legenda(_ nome: String, _ v: Double?, _ cor: Color, tracejada: Bool) -> some View {
+        HStack(spacing: 4) {
+            if tracejada {
+                Path { p in p.move(to: CGPoint(x: 1, y: 0)); p.addLine(to: CGPoint(x: 1, y: 10)) }
+                    .stroke(cor, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+                    .frame(width: 2, height: 10)
+            } else {
+                Rectangle().fill(cor).frame(width: 3, height: 10)
+            }
+            Text("\(nome) \(TelaMetricas.pct(v))")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Tema.secundario)
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 }
