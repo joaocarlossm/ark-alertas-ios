@@ -6,7 +6,7 @@ struct Ajustes: View {
     @State private var oddTextos: [String: String] = [:]
     /// Texto preenchido a partir do servidor; só o que difere disso foi editado pelo usuário.
     @State private var oddOriginais: [String: String] = [:]
-    @State private var stakeOriginal = 
+    @State private var stakeOriginal = ""
     @State private var stakeTexto = ""
     @State private var carregado = false
     @State private var salvando = false
