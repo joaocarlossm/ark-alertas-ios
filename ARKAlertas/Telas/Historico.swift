@@ -1,5 +1,6 @@
 import ARKCore
 import SwiftUI
+import WidgetKit
 
 struct Historico: View {
     @Environment(Ambiente.self) private var ambiente
@@ -55,6 +56,10 @@ struct Historico: View {
         .scrollIndicators(.hidden)
         .refreshable { await carregar(forcar: true) }
         .task(id: diaEscolhido) { await carregar(forcar: false) }
+        .onChange(of: ambiente.entradaAberta) { antiga, nova in
+            // Marcar fechou: a lista local pode estar desatualizada.
+            if antiga != nil, nova == nil { Task { await carregar(forcar: false) } }
+        }
     }
 
     private var cabecalho: some View {
@@ -115,6 +120,7 @@ struct Historico: View {
         }
         await carregar(forcar: false)
         await ambiente.recarregarEntradas()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
@@ -128,6 +134,7 @@ private struct ItemHistorico: View {
     @State private var texto = ""
     @State private var enviando = false
     @State private var erro: String?
+    @State private var confirmarLimpar = false
 
     private var aConferir: Bool { entrada.estadoResultado(agora: Date()) == .aConferir }
     private var podeLimpar: Bool { entrada.resultado != nil || entrada.placarFinal != nil }
@@ -143,6 +150,11 @@ private struct ItemHistorico: View {
         VStack(spacing: 8) {
             CardEntrada(entrada: entrada)
             if aConferir || podeLimpar { acoes }
+        }
+        .confirmationDialog("Limpar o resultado desta entrada?", isPresented: $confirmarLimpar,
+                            titleVisibility: .visible) {
+            Button("Limpar resultado", role: .destructive) { enviar(nil) }
+            Button("Cancelar", role: .cancel) {}
         }
     }
 
@@ -180,7 +192,7 @@ private struct ItemHistorico: View {
                 if aConferir {
                     botao("Lançar placar", destaque: true) { texto = ""; digitando = true }
                 }
-                if podeLimpar { botao("Limpar resultado") { enviar(nil) } }
+                if podeLimpar { botao("Limpar resultado") { confirmarLimpar = true } }
             }
             .disabled(enviando)
         }

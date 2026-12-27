@@ -29,6 +29,9 @@ struct CardEntrada: View {
             RoundedRectangle(cornerRadius: Tema.cantoCard, style: .continuous)
                 .stroke(entrada.pendenteMarcacao ? cor.opacity(0.55) : Tema.borda, lineWidth: 1)
         )
+        // Toque no card abre Marcar (também para corrigir marcação); os botões rápidos têm prioridade.
+        .contentShape(RoundedRectangle(cornerRadius: Tema.cantoCard, style: .continuous))
+        .onTapGesture { ambiente.entradaAberta = entrada.id }
     }
 
     private func lado(url: URL?, nome: String?) -> some View {

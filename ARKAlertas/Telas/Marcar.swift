@@ -32,7 +32,9 @@ struct Marcar: View {
                 ScrollView { conteudo(entrada).padding(20) }
                     .scrollDismissesKeyboard(.interactively)
             } else if carregou {
-                Text("Entrada não encontrada").foregroundStyle(Tema.secundario)
+                // Sem a entrada no cache (ex.: offline): marca só pelo id; a fila guarda até haver rede.
+                ScrollView { conteudo(nil).padding(20) }
+                    .scrollDismissesKeyboard(.interactively)
             } else {
                 VStack(spacing: 10) {
                     ProgressView()
@@ -53,6 +55,7 @@ struct Marcar: View {
             if await procurar() { carregou = true; return }
             await ambiente.atualizarTudo()
             _ = await procurar()
+            if stakeTexto.isEmpty, let s = ambiente.config?.stakePadrao { stakeTexto = Formato.odd(s) }
             carregou = true
         }
     }
@@ -70,7 +73,7 @@ struct Marcar: View {
         return true
     }
 
-    private func conteudo(_ e: Entrada) -> some View {
+    private func conteudo(_ e: Entrada?) -> some View {
         VStack(spacing: 18) {
             HStack {
                 Text("Marcar entrada")
@@ -86,7 +89,7 @@ struct Marcar: View {
                 }
                 .accessibilityLabel("Fechar")
             }
-            resumo(e)
+            if let e { resumo(e) } else { resumoMinimo }
             seletor
             if situacao == .peguei { campos }
             if let erro {
@@ -108,6 +111,23 @@ struct Marcar: View {
             }
             .disabled(salvando)
         }
+    }
+
+    /// Cabeçalho sem a entrada: título/corpo do push, se houver; senão só o id.
+    private var resumoMinimo: some View {
+        let push = ambiente.resumosPush[entradaId]
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(push.map { $0.titulo.isEmpty ? "Entrada \(entradaId)" : $0.titulo } ?? "Entrada \(entradaId)")
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(Tema.texto)
+                .lineLimit(2)
+            if let corpo = push?.corpo, !corpo.isEmpty {
+                Text(corpo).font(.system(size: 12)).foregroundStyle(Tema.secundario).lineLimit(3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Tema.cardAlto))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Tema.borda, lineWidth: 1))
     }
 
     private func resumo(_ e: Entrada) -> some View {
@@ -196,7 +216,7 @@ struct Marcar: View {
     private func lerStake(_ t: String) -> Double? {
         let s = t.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
         guard !s.isEmpty, s.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
-              let v = Double(s), v.isFinite, v > 0, v <= 1_000_000 else { return nil }
+              let v = Double(s), v.isFinite, v > 0, v <= 100_000 else { return nil }
         return v
     }
 
@@ -217,7 +237,9 @@ struct Marcar: View {
             switch r {
             case .enviada: fechar()
             case .naFila: naFila = true
-            case .recusada(let msg): erro = msg
+            case .recusada(let msg):
+                // "Não encontrada" só aparece quando o servidor respondeu 404 para este id.
+                erro = msg == Repositorio.mensagemNaoEncontrada ? "Entrada não encontrada" : msg
             }
         }
     }

@@ -16,7 +16,7 @@ struct EntradaWidgetHoje: TimelineEntry {
 
 struct ProvedorHoje: TimelineProvider {
     func placeholder(in context: Context) -> EntradaWidgetHoje {
-        EntradaWidgetHoje(date: .now, total: 0, aMarcar: 0)
+        EntradaWidgetHoje(date: .now, total: nil, aMarcar: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (EntradaWidgetHoje) -> Void) {

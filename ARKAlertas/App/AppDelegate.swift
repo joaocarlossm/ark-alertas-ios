@@ -4,9 +4,13 @@ import UserNotifications
 
 /// O sistema chama `completionHandler` de qualquer thread; este invólucro só o repassa uma vez.
 private final class Fim: @unchecked Sendable {
+    private let trava = NSLock()
     private var f: (() -> Void)?
     init(_ f: @escaping () -> Void) { self.f = f }
-    func chamar() { let g = f; f = nil; g?() }
+    func chamar() {
+        trava.lock(); let g = f; f = nil; trava.unlock()
+        g?()
+    }
 }
 
 @MainActor
@@ -49,6 +53,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let c = notification.request.content
+        let entradaId = c.userInfo["entrada_id"] as? String
+        let titulo = c.title, corpo = c.body
+        if let entradaId, !entradaId.isEmpty {
+            // Push com o app aberto: traz a lista (e a fila) para o estado do servidor.
+            Task { @MainActor in
+                Ambiente.compartilhado.guardarResumo(id: entradaId, titulo: titulo, corpo: corpo)
+                await Ambiente.compartilhado.atualizarTudo()
+            }
+        }
         completionHandler([.banner, .list, .sound])
     }
 
@@ -59,9 +73,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let rota = RotaNotificacao.de(userInfo)
         let entradaId = userInfo["entrada_id"] as? String
         let acao = response.actionIdentifier
+        let c = response.notification.request.content
+        let titulo = c.title, corpo = c.body
         let fim = Fim(completionHandler)
         Task { @MainActor in
+            if let entradaId { Ambiente.compartilhado.guardarResumo(id: entradaId, titulo: titulo, corpo: corpo) }
             await self.tratar(acao: acao, entradaId: entradaId, rota: rota)
+            fim.chamar()
+        }
+        // Rede lenta: libera o sistema dentro do orçamento (o trabalho já está salvo na fila).
+        Task {
+            try? await Task.sleep(nanoseconds: 25_000_000_000)
             fim.chamar()
         }
     }
@@ -80,14 +102,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let ambiente = Ambiente.compartilhado
         if let a = AcaoNotificacao(rawValue: acao), a != .peguei {
             guard let id = entradaId else { return }
-            guard let repositorio = ambiente.repositorio else {
+            guard ambiente.repositorio != nil else {
                 await avisarNaoRegistrada(entradaId: id)
                 return
             }
-            let r = await repositorio.marcar(id: id, situacao: a.situacao, odd: nil, stake: nil)
+            // Ambiente.marcar encerra a Live Activity, recarrega a lista e avisa o widget.
+            let r = await ambiente.marcar(id: id, situacao: a.situacao, odd: nil, stake: nil)
             switch r {
-            case .enviada, .naFila: await AtividadesAoVivo.encerrar(entradaId: id)
-            case .recusada: break
+            case .enviada: await ambiente.enviarFila()   // rede ok: aproveita para esvaziar a fila
+            case .naFila: break
+            case .recusada: await avisarNaoRegistrada(entradaId: id)
             }
             return
         }

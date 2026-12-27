@@ -1,6 +1,13 @@
 import ARKCore
 import Foundation
 import Observation
+import WidgetKit
+
+/// Título/corpo do push que abriu (ou chegou para) uma entrada; serve de cabeçalho quando ela não está no cache.
+struct ResumoPush: Equatable, Sendable {
+    var titulo: String
+    var corpo: String
+}
 
 @MainActor
 @Observable
@@ -23,6 +30,8 @@ final class Ambiente {
     var reconectarAberto = false
     /// Aba pedida por uma rota de notificação.
     var abaPedida: AbaApp?
+    /// Último resumo de push por id de entrada.
+    var resumosPush: [String: ResumoPush] = [:]
 
     @ObservationIgnored private var pendentes: [String: String] = [:]
 
@@ -85,6 +94,7 @@ final class Ambiente {
     }
 
     @ObservationIgnored private var emAndamento: Task<Void, Never>?
+    @ObservationIgnored private var diasEmAndamento = 0
     @ObservationIgnored private var tarefaAviso: Task<Void, Never>?
 
     /// Mostra um aviso e o apaga sozinho depois de ~4 s.
@@ -97,20 +107,43 @@ final class Ambiente {
         }
     }
 
-    /// `dias`: janela de consulta (hoje − dias até hoje). Se já há uma atualização em curso, espera por ela.
+    /// `dias`: janela de consulta (hoje − dias até hoje). Se já há uma atualização em curso, espera por ela;
+    /// se o pedido é de uma janela maior que a em curso, roda outra depois com a janela maior.
     func atualizarTudo(dias: Int = 1) async {
-        if let t = emAndamento { await t.value; return }
-        let t = Task { @MainActor in await self.executarAtualizacao(dias: dias) }
+        if let t = emAndamento {
+            let feitos = diasEmAndamento
+            await t.value
+            if dias > feitos { await atualizarTudo(dias: dias) }
+            return
+        }
+        diasEmAndamento = dias
+        let t = Task { @MainActor in
+            await self.executarAtualizacao(dias: dias)
+            self.emAndamento = nil
+        }
         emAndamento = t
         await t.value
-        emAndamento = nil
+    }
+
+    /// Reenvia a fila; avisa o widget se algo foi enviado.
+    @discardableResult
+    func enviarFila() async -> Int {
+        guard let repositorio else { return 0 }
+        let n = await repositorio.enviarFila()
+        if n > 0 { WidgetCenter.shared.reloadAllTimelines() }
+        return n
+    }
+
+    func guardarResumo(id: String, titulo: String, corpo: String) {
+        guard !id.isEmpty, !(titulo.isEmpty && corpo.isEmpty) else { return }
+        resumosPush[id] = ResumoPush(titulo: titulo, corpo: corpo)
     }
 
     private func executarAtualizacao(dias: Int) async {
         guard let api, let repositorio, !precisaToken else { return }
 
         await enviarPendentes()
-        _ = await repositorio.enviarFila()
+        await enviarFila()
         await recarregarEntradas()
 
         let hoje = Datas.diaBrasilia(Date())
@@ -123,6 +156,15 @@ final class Ambiente {
         catch { if tratar(error) { return }; falhou = true }
         if !falhou { erro = nil }
         await recarregarEntradas()
+        WidgetCenter.shared.reloadAllTimelines()
+        await encerrarAtividadesMarcadas()
+    }
+
+    /// Encerra Live Activities de entradas que já estão marcadas no cache.
+    func encerrarAtividadesMarcadas() async {
+        guard let repositorio else { return }
+        let marcadas = Set(await repositorio.entradas().filter { !$0.pendenteMarcacao }.map(\.id))
+        await AtividadesAoVivo.encerrar(entradaIds: marcadas)
     }
 
     func recarregarEntradas() async {
@@ -139,12 +181,15 @@ final class Ambiente {
         case .recusada: break
         }
         await recarregarEntradas()
+        WidgetCenter.shared.reloadAllTimelines()
         return r
     }
 
     func abrir(rota: RotaNotificacao) {
         switch rota {
-        case .entrada(let id): entradaAberta = id
+        case .entrada(let id):
+            reconectarAberto = false
+            entradaAberta = id
         case .reconectarARK:
             abaPedida = .ajustes
             reconectarAberto = true
@@ -172,7 +217,10 @@ final class Ambiente {
     func abrir(url: URL) {
         guard url.scheme == "arkalertas", url.host == "entrada" else { return }
         let id = url.lastPathComponent
-        if !id.isEmpty, id != "/" { entradaAberta = id }
+        if !id.isEmpty, id != "/" {
+            reconectarAberto = false
+            entradaAberta = id
+        }
     }
 
     /// Só o 401 mexe no estado global; outros erros ficam com a mensagem da própria tela.

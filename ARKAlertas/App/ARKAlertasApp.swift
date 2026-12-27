@@ -42,6 +42,12 @@ struct RaizView: View {
                 ambiente.abaPedida = nil
             }
         }
+        .onChange(of: ambiente.abaPedida) { _, nova in
+            if let pedida = nova {
+                aba = pedida
+                ambiente.abaPedida = nil
+            }
+        }
         .onOpenURL { ambiente.abrir(url: $0) }
     }
 

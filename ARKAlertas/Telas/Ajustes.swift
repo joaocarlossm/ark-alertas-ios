@@ -13,6 +13,7 @@ struct Ajustes: View {
     @State private var mensagem: String?
     @State private var mensagemErro = false
     @State private var fila = 0
+    @State private var recusadas = 0
     @State private var enviandoFila = false
     @State private var testando = false
     @State private var confirmarTroca = false
@@ -127,6 +128,18 @@ struct Ajustes: View {
             botao(enviandoFila ? "Enviando…" : "Enviar agora", desligado: enviandoFila || fila == 0) {
                 Task { await enviarFila() }
             }
+            Divider().overlay(Tema.borda)
+            HStack {
+                Text("Recusadas pelo servidor: \(recusadas)")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(recusadas > 0 ? Tema.pendente : Tema.texto)
+                Spacer()
+            }
+            if recusadas > 0 {
+                Text("O servidor não aceitou estas marcações ao reenviar (valor inválido ou entrada inexistente). Confira as entradas e marque de novo se preciso.")
+                    .font(.system(size: 12)).foregroundStyle(Tema.secundario)
+                botao("Limpar recusadas") { Task { await limparRecusadas() } }
+            }
         }
     }
 
@@ -206,6 +219,12 @@ struct Ajustes: View {
 
     private func contarFila() async {
         fila = await ambiente.repositorio?.pendentesNaFila() ?? 0
+        recusadas = await ambiente.repositorio?.contarRecusadas() ?? 0
+    }
+
+    private func limparRecusadas() async {
+        await ambiente.repositorio?.limparRecusadas()
+        await contarFila()
     }
 
     /// Preenche os campos com a config do servidor; não sobrescreve o que o usuário está digitando.
@@ -287,10 +306,10 @@ struct Ajustes: View {
     }
 
     private func enviarFila() async {
-        guard let repositorio = ambiente.repositorio else { return }
+        guard ambiente.repositorio != nil else { return }
         enviandoFila = true
         defer { enviandoFila = false }
-        let enviadas = await repositorio.enviarFila()
+        let enviadas = await ambiente.enviarFila()
         await contarFila()
         await ambiente.recarregarEntradas()
         ambiente.mostrarAviso(enviadas > 0 ? "Marcações enviadas: \(enviadas)" : "Nada foi enviado; confira a conexão")

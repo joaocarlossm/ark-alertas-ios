@@ -13,6 +13,14 @@ enum AtividadesAoVivo {
         }
     }
 
+    static func encerrar(entradaIds: Set<String>) async {
+        guard !entradaIds.isEmpty else { return }
+        for atividade in Activity<EntradaAttributes>.activities
+        where entradaIds.contains(atividade.attributes.entradaId) {
+            await atividade.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
     static func encerrar(entradaId: String) async {
         for atividade in Activity<EntradaAttributes>.activities
         where atividade.attributes.entradaId == entradaId {

@@ -38,6 +38,9 @@ public actor Repositorio {
     private var contador = 0
     private var geracaoUpsert: [String: Int] = [:]
 
+    /// Mensagem de `.recusada` quando o servidor respondeu 404 para o id.
+    public static let mensagemNaoEncontrada = "entrada não encontrada"
+
     private static let arquivoCache = "entradas.json"
     private static let arquivoFila = "fila.json"
     private static let arquivoCorrompida = "fila.corrompida.json"
@@ -103,7 +106,7 @@ public actor Repositorio {
         } catch ErroAPI.invalido(let msg) {
             return .recusada(msg)
         } catch ErroAPI.naoEncontrado {
-            return .recusada("entrada não encontrada")
+            return .recusada(Self.mensagemNaoEncontrada)
         } catch {
             var fila = lerFila().filter { $0.id != id }
             fila.append(MarcacaoPendente(id: id, situacao: situacao, odd: odd, stake: stake, criadaEm: agora()))
@@ -129,7 +132,7 @@ public actor Repositorio {
             } catch ErroAPI.invalido(let msg) {
                 recusar(p, msg)
             } catch ErroAPI.naoEncontrado {
-                recusar(p, "entrada não encontrada")
+                recusar(p, Self.mensagemNaoEncontrada)
             } catch {
                 break
             }

@@ -80,7 +80,9 @@ struct Hoje: View {
     @ViewBuilder private var faixas: some View {
         if let s = ambiente.saude {
             if !s.arkSessaoValida {
-                faixa("Sessão do ARKbancada expirou — reconectar", cor: Tema.red)
+                faixa("Sessão do ARKbancada expirou — reconectar", cor: Tema.red) {
+                    ambiente.abrir(rota: .reconectarARK)
+                }
             }
             if !s.listenerVivo {
                 faixa("Leitor de alertas parado", cor: Tema.pendente)
@@ -88,7 +90,16 @@ struct Hoje: View {
         }
     }
 
-    private func faixa(_ texto: String, cor: Color) -> some View {
+    @ViewBuilder
+    private func faixa(_ texto: String, cor: Color, acao: (() -> Void)? = nil) -> some View {
+        if let acao {
+            Button(action: acao) { corpoFaixa(texto, cor: cor) }.buttonStyle(.plain)
+        } else {
+            corpoFaixa(texto, cor: cor)
+        }
+    }
+
+    private func corpoFaixa(_ texto: String, cor: Color) -> some View {
         Text(texto)
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(cor)
