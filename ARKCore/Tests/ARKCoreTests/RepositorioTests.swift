@@ -7,6 +7,7 @@ class APIFalsa: APIARK, @unchecked Sendable {
     var marcadas: [String] = []
     var situacoesMarcadas: [Situacao] = []
     var aoBuscar: (@Sendable () async -> Void)?
+    var aoMarcar: (@Sendable () -> Void)?
 
     func saude() async throws -> Saude { throw ErroAPI.rede("x") }
     func entradas(desde: String, ate: String) async throws -> [Entrada] {
@@ -16,6 +17,7 @@ class APIFalsa: APIARK, @unchecked Sendable {
         return lista
     }
     func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?) async throws -> Entrada {
+        aoMarcar?()
         if let erro { throw erro }
         marcadas.append(id)
         situacoesMarcadas.append(situacao)
@@ -204,6 +206,65 @@ final class RepositorioTests: XCTestCase {
         XCTAssertEqual(n, 1)
         let restante = try JSONDecoder.ark.decode([MarcacaoPendente].self, from: try XCTUnwrap(mem.ler("fila.json")))
         XCTAssertEqual(restante, [])
+    }
+
+    // MARK: marcarPrimeiroNaFila (ação da tela bloqueada)
+
+    func filaDe(_ mem: MemoriaArmazenamento, _ nome: String = "fila.json") throws -> [MarcacaoPendente] {
+        guard let d = try mem.ler(nome) else { return [] }
+        return try JSONDecoder.ark.decode([MarcacaoPendente].self, from: d)
+    }
+
+    func test_primeiroNaFila_grava_na_fila_antes_da_api() async throws {
+        let mem = MemoriaArmazenamento()
+        let api = APIFalsa()
+        nonisolated(unsafe) var vistaNaFila: [String] = []
+        api.aoMarcar = { vistaNaFila = ((try? self.filaDe(mem)) ?? []).map(\.id) }
+        let r = repo(api, mem)
+        _ = await r.marcarPrimeiroNaFila(id: "7", situacao: .peguei, odd: 1.5, stake: 10)
+        XCTAssertEqual(vistaNaFila, ["7"])
+    }
+
+    func test_primeiroNaFila_sucesso_esvazia_fila_e_atualiza_cache() async throws {
+        let mem = MemoriaArmazenamento()
+        let api = APIFalsa()
+        let r = repo(api, mem)
+        let res = await r.marcarPrimeiroNaFila(id: "7", situacao: .peguei, odd: 1.5, stake: 10)
+        guard case .enviada(let e) = res else { return XCTFail("esperava .enviada: \(res)") }
+        XCTAssertEqual(e.id, "7")
+        XCTAssertEqual(try filaDe(mem), [])
+        let lista = await r.entradas()
+        XCTAssertEqual(lista.first?.situacao, .peguei)
+    }
+
+    func test_primeiroNaFila_erro_de_rede_mantem_na_fila() async throws {
+        let mem = MemoriaArmazenamento()
+        let api = APIFalsa(); api.erro = .rede("off")
+        let res = await repo(api, mem).marcarPrimeiroNaFila(id: "7", situacao: .peguei, odd: nil, stake: nil)
+        XCTAssertEqual(res, .naFila)
+        XCTAssertEqual(try filaDe(mem).map(\.id), ["7"])
+    }
+
+    func test_primeiroNaFila_422_vai_para_recusadas() async throws {
+        let mem = MemoriaArmazenamento()
+        let api = APIFalsa(); api.erro = .invalido("odd inválida")
+        let res = await repo(api, mem).marcarPrimeiroNaFila(id: "7", situacao: .peguei, odd: nil, stake: nil)
+        XCTAssertEqual(res, .recusada("odd inválida"))
+        XCTAssertEqual(try filaDe(mem), [])
+        let rec = try JSONDecoder.ark.decode([MarcacaoRecusada].self, from: try XCTUnwrap(mem.ler("fila.recusadas.json")))
+        XCTAssertEqual(rec.map(\.marcacao.id), ["7"])
+        XCTAssertEqual(rec.first?.erro, "odd inválida")
+    }
+
+    func test_primeiroNaFila_falha_de_gravacao_recusa_sem_chamar_api() async {
+        let api = APIFalsa()
+        nonisolated(unsafe) var chamou = false
+        api.aoMarcar = { chamou = true }
+        let a = agora
+        let r = Repositorio(api: api, armazenamento: GravacaoQuebrada(), agora: { a })
+        let res = await r.marcarPrimeiroNaFila(id: "7", situacao: .peguei, odd: nil, stake: nil)
+        XCTAssertEqual(res, .recusada("não foi possível guardar a marcação"))
+        XCTAssertFalse(chamou)
     }
 
     func test_falha_ao_gravar_fila_recusa() async {

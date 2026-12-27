@@ -6,10 +6,23 @@ import UserNotifications
 private final class Fim: @unchecked Sendable {
     private let trava = NSLock()
     private var f: (() -> Void)?
+    private var tarefa = UIBackgroundTaskIdentifier.invalid
     init(_ f: @escaping () -> Void) { self.f = f }
+
+    @MainActor func iniciarTarefaDeFundo() {
+        let t = UIApplication.shared.beginBackgroundTask(withName: "acao-notificacao") { [weak self] in self?.chamar() }
+        trava.lock()
+        let jaFinalizado = (f == nil)
+        if !jaFinalizado { tarefa = t }
+        trava.unlock()
+        if jaFinalizado, t != .invalid { UIApplication.shared.endBackgroundTask(t) }
+    }
+
+    /// Chama o completion e encerra a tarefa de fundo, cada um no máximo uma vez.
     func chamar() {
-        trava.lock(); let g = f; f = nil; trava.unlock()
+        trava.lock(); let g = f; f = nil; let t = tarefa; tarefa = .invalid; trava.unlock()
         g?()
+        if t != .invalid { Task { @MainActor in UIApplication.shared.endBackgroundTask(t) } }
     }
 }
 
@@ -77,11 +90,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let titulo = c.title, corpo = c.body
         let fim = Fim(completionHandler)
         Task { @MainActor in
+            // Pede tempo extra ao sistema; encerrado uma única vez junto com o completion (ou na expiração).
+            fim.iniciarTarefaDeFundo()
             if let entradaId { Ambiente.compartilhado.guardarResumo(id: entradaId, titulo: titulo, corpo: corpo) }
             await self.tratar(acao: acao, entradaId: entradaId, rota: rota)
             fim.chamar()
         }
-        // Rede lenta: libera o sistema dentro do orçamento (o trabalho já está salvo na fila).
+        // Rede lenta: libera o sistema dentro do orçamento (a marcação já foi gravada na fila antes da rede).
         Task {
             try? await Task.sleep(nanoseconds: 25_000_000_000)
             fim.chamar()
@@ -107,7 +122,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 return
             }
             // Ambiente.marcar encerra a Live Activity, recarrega a lista e avisa o widget.
-            let r = await ambiente.marcar(id: id, situacao: a.situacao, odd: nil, stake: nil)
+            let r = await ambiente.marcar(id: id, situacao: a.situacao, odd: nil, stake: nil, primeiroNaFila: true)
             switch r {
             case .enviada: await ambiente.enviarFila()   // rede ok: aproveita para esvaziar a fila
             case .naFila: break

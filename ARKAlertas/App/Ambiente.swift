@@ -173,9 +173,13 @@ final class Ambiente {
     }
 
     /// Marca e atualiza a lista; encerra a Live Activity se o servidor aceitou.
-    func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?) async -> ResultadoMarcacao {
+    /// `primeiroNaFila`: grava na fila antes da rede (ações em segundo plano).
+    func marcar(id: String, situacao: Situacao, odd: Double?, stake: Double?,
+                primeiroNaFila: Bool = false) async -> ResultadoMarcacao {
         guard let repositorio else { return .recusada("Sem conexão com o servidor") }
-        let r = await repositorio.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
+        let r = primeiroNaFila
+            ? await repositorio.marcarPrimeiroNaFila(id: id, situacao: situacao, odd: odd, stake: stake)
+            : await repositorio.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
         switch r {
         case .enviada, .naFila: await AtividadesAoVivo.encerrar(entradaId: id)
         case .recusada: break

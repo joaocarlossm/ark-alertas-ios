@@ -115,6 +115,29 @@ public actor Repositorio {
         }
     }
 
+    /// Para ações em segundo plano (tela bloqueada): grava na fila ANTES da rede, para que o processo
+    /// possa ser encerrado a qualquer momento sem perder a marcação; depois tenta enviar.
+    public func marcarPrimeiroNaFila(id: String, situacao: Situacao, odd: Double?, stake: Double?) async -> ResultadoMarcacao {
+        let p = MarcacaoPendente(id: id, situacao: situacao, odd: odd, stake: stake, criadaEm: agora())
+        var fila = lerFila().filter { $0.id != id }
+        fila.append(p)
+        guard salvarFila(fila) else { return .recusada("não foi possível guardar a marcação") }
+        do {
+            let e = try await api.marcar(id: id, situacao: situacao, odd: odd, stake: stake)
+            upsert(e)
+            removerDaFila(chaves: [p.chave])
+            return .enviada(e)
+        } catch ErroAPI.invalido(let msg) {
+            recusar(p, msg)
+            return .recusada(msg)
+        } catch ErroAPI.naoEncontrado {
+            recusar(p, Self.mensagemNaoEncontrada)
+            return .recusada(Self.mensagemNaoEncontrada)
+        } catch {
+            return .naFila
+        }
+    }
+
     public func enviarFila() async -> Int {
         var enviadas = 0
         podarSuperadas()
