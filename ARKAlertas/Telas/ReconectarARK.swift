@@ -4,9 +4,14 @@ import WebKit
 
 /// Dono do WKWebView. Armazenamento NÃO persistente: nada do site fica no aparelho depois de fechar.
 @MainActor
+@Observable
 final class NavegadorARK {
-    static let dominio = "arkbancada.com.br"
-    let webView: WKWebView
+    @ObservationIgnored static let dominio = "arkbancada.com.br"
+    @ObservationIgnored let webView: WKWebView
+    /// true depois que a URL mudou ao menos uma vez além da carga inicial.
+    var navegou = false
+    @ObservationIgnored private var mudancas = 0
+    @ObservationIgnored private var observacao: NSKeyValueObservation?
 
     init() {
         let config = WKWebViewConfiguration()
@@ -15,6 +20,14 @@ final class NavegadorARK {
         webView.isOpaque = false
         webView.backgroundColor = UIColor(Tema.fundo)
         webView.scrollView.backgroundColor = UIColor(Tema.fundo)
+        // Só observa a URL (KVO); nenhum script na página.
+        observacao = webView.observe(\.url, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.mudancas += 1
+                if self.mudancas >= 2 { self.navegou = true }
+            }
+        }
     }
 
     func abrir() {
@@ -56,11 +69,12 @@ struct WebViewARK: UIViewRepresentable {
 struct ReconectarARK: View {
     @Environment(Ambiente.self) private var ambiente
     @Environment(\.dismiss) private var fechar
-    @State private var navegador = NavegadorARK()
+    @State private var navegador: NavegadorARK?
     @State private var mensagem: String?
     @State private var erro = false
     @State private var enviando = false
     @State private var concluido = false
+    @State private var confirmar = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -80,9 +94,13 @@ struct ReconectarARK: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.bottom, 10)
 
-            WebViewARK(navegador: navegador)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 12)
+            if let navegador {
+                WebViewARK(navegador: navegador)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .padding(.horizontal, 12)
+            } else {
+                Spacer()
+            }
 
             VStack(spacing: 8) {
                 if let mensagem {
@@ -91,7 +109,7 @@ struct ReconectarARK: View {
                         .foregroundStyle(erro ? Tema.red : Tema.green)
                         .multilineTextAlignment(.center)
                 }
-                Button { Task { await concluir() } } label: {
+                Button { confirmar = true } label: {
                     Text(enviando ? "Enviando…" : "Concluí o login")
                         .font(.system(size: 16, weight: .bold))
                         .frame(maxWidth: .infinity)
@@ -99,17 +117,25 @@ struct ReconectarARK: View {
                         .background(Capsule().fill(Tema.green))
                         .foregroundStyle(Tema.sobreVerde)
                 }
-                .disabled(enviando || concluido)
-                .opacity(enviando || concluido ? 0.6 : 1)
+                .disabled(!podeConcluir)
+                .opacity(podeConcluir ? 1 : 0.6)
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
         }
         .background(Tema.fundo.ignoresSafeArea())
-        .onDisappear { Task { await navegador.limpar() } }
+        .onAppear { if navegador == nil { navegador = NavegadorARK() } }
+        .onDisappear { Task { await navegador?.limpar() } }
+        .confirmationDialog("Você já entrou na sua conta do ARKbancada?", isPresented: $confirmar,
+                            titleVisibility: .visible) {
+            Button("Sim, enviar") { Task { await concluir() } }
+            Button("Ainda não", role: .cancel) {}
+        }
     }
 
+    private var podeConcluir: Bool { (navegador?.navegou ?? false) && !enviando && !concluido }
+
     private func concluir() async {
-        guard let api = ambiente.api else { return }
+        guard let api = ambiente.api, let navegador else { return }
         enviando = true
         mensagem = nil
         defer { enviando = false }
@@ -124,7 +150,7 @@ struct ReconectarARK: View {
             return
         } catch {
             if Task.isCancelled { return }
-            if ambiente.tratar(error) { fechar(); return }
+            if ambiente.tratarNaoAutorizado(error) { fechar(); return }
             erro = true
             if case ErroAPI.invalido = error { mensagem = "Sessão recusada pelo servidor" }
             else { mensagem = "Não foi possível enviar a sessão" }

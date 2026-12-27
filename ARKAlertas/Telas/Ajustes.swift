@@ -4,6 +4,9 @@ import SwiftUI
 struct Ajustes: View {
     @Environment(Ambiente.self) private var ambiente
     @State private var oddTextos: [String: String] = [:]
+    /// Texto preenchido a partir do servidor; só o que difere disso foi editado pelo usuário.
+    @State private var oddOriginais: [String: String] = [:]
+    @State private var stakeOriginal = 
     @State private var stakeTexto = ""
     @State private var carregado = false
     @State private var salvando = false
@@ -210,7 +213,9 @@ struct Ajustes: View {
         guard let cfg = ambiente.config else { return }
         if carregado && !forcar { return }
         for c in codigos { oddTextos[c] = cfg.oddMin[c].map(Formato.odd) ?? "" }
+        oddOriginais = oddTextos
         stakeTexto = Formato.odd(cfg.stakePadrao)
+        stakeOriginal = stakeTexto
         carregado = true
     }
 
@@ -226,14 +231,18 @@ struct Ajustes: View {
         var mudou: [String: Double] = [:]
         for c in codigos {
             let texto = oddTextos[c] ?? ""
+            // Campo não editado nunca vai ao servidor (o texto é arredondado em 2 casas).
+            if texto == (oddOriginais[c] ?? "") { continue }
             guard let v = Formato.lerOdd(texto) else {
                 return erro("Odd inválida em \(InfoAlerta.nome(c))")
             }
             if abs(v - (atual.oddMin[c] ?? 0)) > 0.0001 { mudou[c] = v }
         }
         var novoStake: Double?
-        guard let stake = Self.lerStake(stakeTexto) else { return erro("Stake inválido") }
-        if abs(stake - atual.stakePadrao) > 0.0001 { novoStake = stake }
+        if stakeTexto != stakeOriginal {
+            guard let stake = Self.lerStake(stakeTexto) else { return erro("Stake inválido") }
+            if abs(stake - atual.stakePadrao) > 0.0001 { novoStake = stake }
+        }
         if mudou.isEmpty && novoStake == nil {
             mensagemErro = false; mensagem = "Nada mudou"; return
         }
@@ -250,7 +259,7 @@ struct Ajustes: View {
             return
         } catch {
             if Task.isCancelled { return }
-            if ambiente.tratar(error) { return }
+            if ambiente.tratarNaoAutorizado(error) { return }
             if case ErroAPI.invalido = error { erro("Valor recusado pelo servidor") }
             else { erro("Não foi possível salvar") }
         }
@@ -272,7 +281,7 @@ struct Ajustes: View {
             return
         } catch {
             if Task.isCancelled { return }
-            if ambiente.tratar(error) { return }
+            if ambiente.tratarNaoAutorizado(error) { return }
             ambiente.mostrarAviso("Não foi possível enviar o teste")
         }
     }

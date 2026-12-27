@@ -175,6 +175,13 @@ final class Ambiente {
         if !id.isEmpty, id != "/" { entradaAberta = id }
     }
 
+    /// Só o 401 mexe no estado global; outros erros ficam com a mensagem da própria tela.
+    @discardableResult
+    func tratarNaoAutorizado(_ e: Error) -> Bool {
+        guard let e = e as? ErroAPI, e == .naoAutorizado else { return false }
+        return tratar(e)
+    }
+
     /// Devolve true se o erro foi "não autorizado" (token inválido: para tudo).
     @discardableResult
     func tratar(_ e: Error) -> Bool {
