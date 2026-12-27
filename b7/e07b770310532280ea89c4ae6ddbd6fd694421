@@ -1,0 +1,23 @@
+ARKWidgets/AtividadeEntrada.swift
+  s_906a80bbcfa27d::t_071cec73ed986a 1-93
+ARKWidgets/WidgetHoje.swift
+  s_906a80bbcfa27d::t_096771d9cfe19c 1-100
+ARKWidgets/WidgetsBundle.swift
+  s_906a80bbcfa27d::t_c6bf9fd43f0efb 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b7e07b770310532280ea89c4ae6ddbd6fd694421",
+  "prompts": {},
+  "sessions": {
+    "s_906a80bbcfa27d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f3d7b6f-56ee-44bf-9bd1-bb12e1d7deed",
+        "model": "unknown"
+      },
+      "human_author": "joaocarlossm <joaocarlossm@users.noreply.github.com>"
+    }
+  }
+}
