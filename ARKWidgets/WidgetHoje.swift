@@ -2,11 +2,9 @@ import ARKCore
 import SwiftUI
 import WidgetKit
 
-private func corWidget(_ s: String) -> Color {
-    var n: UInt64 = 0
-    Scanner(string: s.trimmingCharacters(in: CharacterSet(charactersIn: "#"))).scanHexInt64(&n)
-    return Color(red: Double((n >> 16) & 0xFF) / 255, green: Double((n >> 8) & 0xFF) / 255,
-                 blue: Double(n & 0xFF) / 255)
+/// Último valor carregado pela timeline (memória do processo da extensão).
+enum UltimoValor {
+    static var entrada: EntradaWidgetHoje?
 }
 
 /// Contagem de hoje; nil = sem token ou sem rede (mostra "–").
@@ -24,14 +22,16 @@ struct ProvedorHoje: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (EntradaWidgetHoje) -> Void) {
         if context.isPreview {
             completion(EntradaWidgetHoje(date: .now, total: 3, aMarcar: 1))
-            return
+        } else {
+            // Sem rede no snapshot: reaproveita o último valor da timeline.
+            completion(UltimoValor.entrada ?? placeholder(in: context))
         }
-        Task { completion(await carregar()) }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<EntradaWidgetHoje>) -> Void) {
         Task {
             let entrada = await carregar()
+            UltimoValor.entrada = entrada
             // Uma requisição por atualização; nunca mais de uma a cada 15 min.
             let proxima = Date().addingTimeInterval(15 * 60)
             completion(Timeline(entries: [entrada], policy: .after(proxima)))
@@ -76,14 +76,14 @@ struct VisaoWidgetHoje: View {
             .containerBackground(.fill.tertiary, for: .widget)
         default:
             VStack(alignment: .leading, spacing: 6) {
-                Text("ARK Alertas").font(.caption.weight(.semibold)).foregroundStyle(corWidget("#9BA3AF"))
-                Text("Hoje: \(total)").font(.title2.bold()).foregroundStyle(corWidget("#3DF07A"))
+                Text("ARK Alertas").font(.caption.weight(.semibold)).foregroundStyle(CoresWidget.secundario)
+                Text("Hoje: \(total)").font(.title2.bold()).foregroundStyle(CoresWidget.green)
                 Text("a marcar: \(aMarcar)").font(.subheadline.weight(.semibold))
-                    .foregroundStyle(corWidget("#FFB547"))
+                    .foregroundStyle(CoresWidget.pendente)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .containerBackground(corWidget("#07080A"), for: .widget)
+            .containerBackground(CoresWidget.fundo, for: .widget)
         }
     }
 }

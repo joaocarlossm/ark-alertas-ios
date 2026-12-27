@@ -3,25 +3,16 @@ import ARKCore
 import SwiftUI
 import WidgetKit
 
-private enum Cores {
-    static func hex(_ s: String) -> Color {
-        var n: UInt64 = 0
-        Scanner(string: s.trimmingCharacters(in: CharacterSet(charactersIn: "#"))).scanHexInt64(&n)
-        return Color(red: Double((n >> 16) & 0xFF) / 255, green: Double((n >> 8) & 0xFF) / 255,
-                     blue: Double(n & 0xFF) / 255)
-    }
-    static let fundo = hex("#07080A")
-    static let texto = hex("#F2F4F7")
-    static let secundario = hex("#9BA3AF")
-    static let sobreVerde = hex("#07130B")
-    static let green = hex("#3DF07A")
-    static func alerta(_ codigo: String) -> Color { hex(InfoAlerta.corHex(codigo)) }
+private typealias Cores = CoresWidget
+
+private func inicial(_ alerta: String) -> String {
+    alerta.isEmpty ? "?" : String(alerta.prefix(1))
 }
 
 private struct Selo: View {
     let alerta: String
     var body: some View {
-        Text(alerta.isEmpty ? "?" : alerta)
+        Text(alerta.isEmpty ? "?" : InfoAlerta.nome(alerta))
             .font(.system(size: 11, weight: .bold))
             .foregroundStyle(Cores.alerta(alerta))
             .lineLimit(1)
@@ -77,13 +68,13 @@ struct AtividadeEntrada: Widget {
                     ConteudoEntrada(entradaId: contexto.attributes.entradaId, estado: contexto.state)
                 }
             } compactLeading: {
-                Text(String(contexto.state.alerta.prefix(1)))
+                Text(inicial(contexto.state.alerta))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Cores.alerta(contexto.state.alerta))
             } compactTrailing: {
                 Text(Formato.placar(contexto.state.placar)).font(.system(size: 13, weight: .bold))
             } minimal: {
-                Text(String(contexto.state.alerta.prefix(1)))
+                Text(inicial(contexto.state.alerta))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Cores.alerta(contexto.state.alerta))
             }
